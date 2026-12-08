@@ -374,7 +374,7 @@ class _SplashScreenState extends State<SplashScreen>
                               const SizedBox(height: 28),
 
                               Text(
-                                'FNet v1.0.0 • Ketuk untuk lewati',
+                                'FNet v1.1.0 • Ketuk untuk lewati',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: colorScheme.outline,
                                   letterSpacing: 0.4,

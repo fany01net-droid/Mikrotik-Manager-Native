@@ -317,325 +317,263 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Single
     }
   }
 
-  Widget _buildFloatingTopPillBar(
+  Widget _buildCleanSeamlessTopBar(
     ThemeData theme,
     ColorScheme colorScheme,
     RouterProfile active,
   ) {
     final canSearch = _currentPageIndex >= 1 && _currentPageIndex <= 3;
-    final showSearchInput = _isSearching && canSearch;
-    final searchHint = _currentPageIndex == 1
-        ? 'Cari pelanggan PPPoE...'
-        : _currentPageIndex == 2
-            ? 'Cari voucher / user hotspot...'
-            : 'Cari IP, MAC, hostname DHCP...';
+
+    if (_isSearching && canSearch) {
+      return AppBar(
+        backgroundColor: colorScheme.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleSpacing: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Tutup Pencarian',
+          onPressed: () {
+            setState(() {
+              _isSearching = false;
+              _appBarSearchQuery = '';
+              _appBarSearchController.clear();
+            });
+          },
+        ),
+        title: Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: SizedBox(
+            height: 44,
+            child: TextField(
+              controller: _appBarSearchController,
+              autofocus: true,
+              style: theme.textTheme.bodyMedium,
+              decoration: InputDecoration(
+                hintText: _currentPageIndex == 1
+                    ? 'Cari pelanggan PPPoE...'
+                    : _currentPageIndex == 2
+                        ? 'Cari voucher / user hotspot...'
+                        : 'Cari IP, MAC, hostname DHCP...',
+                hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                suffixIcon: _appBarSearchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear_rounded, size: 18),
+                        tooltip: 'Hapus',
+                        onPressed: () {
+                          setState(() {
+                            _appBarSearchQuery = '';
+                            _appBarSearchController.clear();
+                          });
+                        },
+                      )
+                    : null,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                filled: true,
+                fillColor: colorScheme.surfaceContainerHigh,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
+                ),
+              ),
+              onChanged: (val) {
+                setState(() {
+                  _appBarSearchQuery = val;
+                });
+              },
+            ),
+          ),
+        ),
+        actions: [
+          IconButton.filledTonal(
+            tooltip: 'Urutkan Data',
+            icon: const Icon(Icons.sort_rounded, size: 20),
+            style: IconButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: () {
+              switch (_currentPageIndex) {
+                case 1:
+                  _pppoeKey.currentState?.showSortOptions();
+                  break;
+                case 2:
+                  _hotspotKey.currentState?.showSortOptions();
+                  break;
+                case 3:
+                  _dhcpKey.currentState?.showSortOptions();
+                  break;
+              }
+            },
+          ),
+          const SizedBox(width: 12),
+        ],
+      );
+    }
 
     return AppBar(
-      toolbarHeight: 70,
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
       automaticallyImplyLeading: false,
-      titleSpacing: 14,
-      title: Card(
-        elevation: 2,
-        shadowColor: colorScheme.shadow.withValues(alpha: 0.25),
-        color: colorScheme.surfaceContainerHigh,
-        surfaceTintColor: Colors.transparent,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.65),
+      titleSpacing: 20,
+      title: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.12),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
           ),
         ),
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          height: 52,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            child: showSearchInput
-                ? Row(
-                    key: const ValueKey<String>('pill_search_active'),
-                    children: [
-                      const SizedBox(width: 4),
-                      IconButton(
-                        icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                        tooltip: 'Tutup Pencarian',
-                        onPressed: () {
-                          setState(() {
-                            _isSearching = false;
-                            _appBarSearchQuery = '';
-                            _appBarSearchController.clear();
-                          });
-                        },
-                      ),
-                      Expanded(
-                        child: TextField(
-                          controller: _appBarSearchController,
-                          autofocus: true,
-                          style: theme.textTheme.bodyMedium,
-                          decoration: InputDecoration(
-                            hintText: searchHint,
-                            hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                            filled: false,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.zero,
-                            isDense: true,
-                          ),
-                          onChanged: (val) {
-                            setState(() {
-                              _appBarSearchQuery = val;
-                            });
-                          },
-                        ),
-                      ),
-                      if (_appBarSearchQuery.isNotEmpty)
-                        IconButton(
-                          icon: const Icon(Icons.clear_rounded, size: 18),
-                          tooltip: 'Hapus',
-                          onPressed: () {
-                            setState(() {
-                              _appBarSearchQuery = '';
-                              _appBarSearchController.clear();
-                            });
-                          },
-                        ),
-                      IconButton.filledTonal(
-                        tooltip: 'Urutkan Data',
-                        icon: const Icon(Icons.sort_rounded, size: 20),
-                        style: IconButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () {
-                          switch (_currentPageIndex) {
-                            case 1:
-                              _pppoeKey.currentState?.showSortOptions();
-                              break;
-                            case 2:
-                              _hotspotKey.currentState?.showSortOptions();
-                              break;
-                            case 3:
-                              _dhcpKey.currentState?.showSortOptions();
-                              break;
-                          }
-                        },
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                  )
-                : Row(
-                    key: const ValueKey<String>('pill_normal'),
-                    children: [
-                      const SizedBox(width: 8),
-                      CircleAvatar(
-                        radius: 17,
-                        backgroundColor: colorScheme.primaryContainer,
-                        foregroundColor: colorScheme.onPrimaryContainer,
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Image.asset(
-                            'assets/icons/fnet_logo_badge.png',
-                            fit: BoxFit.contain,
-                            errorBuilder: (ctx, err, stack) => Icon(
-                              Icons.satellite_alt_rounded,
-                              size: 16,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: canSearch
-                            ? InkWell(
-                                borderRadius: BorderRadius.circular(20),
-                                onTap: () {
-                                  setState(() {
-                                    _isSearching = true;
-                                  });
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 4,
-                                    horizontal: 4,
-                                  ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _titles[_currentPageIndex],
-                                        style: theme.textTheme.titleSmall
-                                            ?.copyWith(
-                                          fontWeight: FontWeight.w800,
-                                          color: colorScheme.onSurface,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      Text(
-                                        'Cari di ${_titles[_currentPageIndex]} • ${active.name}',
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                            : AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 220),
-                                child: Column(
-                                  key: ValueKey<String>(
-                                    '${_currentPageIndex}_${active.id}',
-                                  ),
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _titles[_currentPageIndex],
-                                      style: theme.textTheme.titleSmall
-                                          ?.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                        color: colorScheme.onSurface,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    Text(
-                                      _currentPageIndex == 4
-                                          ? 'Preferensi & Sistem'
-                                          : '${active.name} • ${active.host}',
-                                      style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                      ),
-                      if (_currentPageIndex != 4)
-                        IconButton(
-                          tooltip: 'Segarkan Data',
-                          icon: const Icon(Icons.refresh_rounded, size: 20),
-                          onPressed: _refreshActiveTab,
-                        ),
-                      if (_currentPageIndex == 0)
-                        PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert_rounded, size: 20),
-                          tooltip: 'Opsi Dashboard',
-                          onSelected: (val) {
-                            if (val == 'style') {
-                              _berandaKey.currentState?.openWidgetStyleSheet();
-                            } else if (val == 'edit') {
-                              _berandaKey.currentState?.openCustomizeSheet();
-                            } else if (val == 'show_all') {
-                              _berandaKey.currentState?.showAllWidgets();
-                            } else if (val == 'reset') {
-                              _berandaKey.currentState
-                                  ?.resetAllDashboardSettings();
-                            }
-                          },
-                          itemBuilder: (ctx) => const [
-                            PopupMenuItem(
-                              value: 'style',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.style_outlined, size: 20),
-                                  SizedBox(width: 10),
-                                  Flexible(
-                                    child: Text(
-                                      'Style Widget',
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.dashboard_customize_outlined,
-                                    size: 20,
-                                  ),
-                                  SizedBox(width: 10),
-                                  Flexible(
-                                    child: Text(
-                                      'Edit Tata Letak & Widget',
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'show_all',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.visibility_outlined, size: 20),
-                                  SizedBox(width: 10),
-                                  Flexible(
-                                    child: Text(
-                                      'Tampilkan Semua Widget',
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            PopupMenuDivider(),
-                            PopupMenuItem(
-                              value: 'reset',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.restart_alt_rounded, size: 20),
-                                  SizedBox(width: 10),
-                                  Flexible(
-                                    child: Text(
-                                      'Reset Tata Letak Default',
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      if (canSearch)
-                        IconButton.filledTonal(
-                          tooltip: 'Cari',
-                          icon: const Icon(Icons.search_rounded, size: 20),
-                          style: IconButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _isSearching = true;
-                            });
-                          },
-                        ),
-                      const SizedBox(width: 6),
-                    ],
-                  ),
-          ),
+        child: Column(
+          key: ValueKey<String>('${_currentPageIndex}_${active.id}'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _titles[_currentPageIndex],
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            Text(
+              _currentPageIndex == 4
+                  ? 'Preferensi & Sistem'
+                  : '${active.name} • ${active.host}',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
+      actions: [
+        if (_currentPageIndex != 4) ...[
+          IconButton.filledTonal(
+            tooltip: 'Segarkan Data',
+            icon: const Icon(Icons.refresh_rounded, size: 20),
+            style: IconButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: _refreshActiveTab,
+          ),
+          const SizedBox(width: 6),
+        ],
+        if (_currentPageIndex == 0)
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert_rounded, size: 20),
+            style: IconButton.styleFrom(
+              backgroundColor: colorScheme.secondaryContainer,
+              foregroundColor: colorScheme.onSecondaryContainer,
+              visualDensity: VisualDensity.compact,
+            ),
+            tooltip: 'Opsi Dashboard',
+            onSelected: (val) {
+              if (val == 'style') {
+                _berandaKey.currentState?.openWidgetStyleSheet();
+              } else if (val == 'edit') {
+                _berandaKey.currentState?.openCustomizeSheet();
+              } else if (val == 'show_all') {
+                _berandaKey.currentState?.showAllWidgets();
+              } else if (val == 'reset') {
+                _berandaKey.currentState?.resetAllDashboardSettings();
+              }
+            },
+            itemBuilder: (ctx) => const [
+              PopupMenuItem(
+                value: 'style',
+                child: Row(
+                  children: [
+                    Icon(Icons.style_outlined, size: 20),
+                    SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'Style Widget',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'edit',
+                child: Row(
+                  children: [
+                    Icon(Icons.dashboard_customize_outlined, size: 20),
+                    SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'Edit Tata Letak & Widget',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'show_all',
+                child: Row(
+                  children: [
+                    Icon(Icons.visibility_outlined, size: 20),
+                    SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'Tampilkan Semua Widget',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'reset',
+                child: Row(
+                  children: [
+                    Icon(Icons.restart_alt_rounded, size: 20),
+                    SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'Reset Tata Letak Default',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        if (canSearch)
+          IconButton.filledTonal(
+            tooltip: 'Cari',
+            icon: const Icon(Icons.search_rounded, size: 20),
+            style: IconButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: () {
+              setState(() {
+                _isSearching = true;
+              });
+            },
+          ),
+        const SizedBox(width: 12),
+      ],
     );
   }
 
@@ -648,12 +586,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Single
     return Scaffold(
       extendBody: true,
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(70),
+        preferredSize: const Size.fromHeight(kToolbarHeight),
         child: SlideTransition(
           position: _appBarSlide,
           child: FadeTransition(
             opacity: _menuFade,
-            child: _buildFloatingTopPillBar(theme, colorScheme, active),
+            child: _buildCleanSeamlessTopBar(theme, colorScheme, active),
           ),
         ),
       ),

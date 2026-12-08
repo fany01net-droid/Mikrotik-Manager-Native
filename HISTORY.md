@@ -287,6 +287,17 @@ Dokumen ini mencatat riwayat percakapan, keputusan arsitektur, dan evolusi penge
 
 ---
 
+### 19. Pembaruan UI Material 3 Expressive (`v1.1.0+2`) & Clear MAC Hotspot
+- **Komponen**: [`lib/screens/main_navigation_screen.dart`](lib/screens/main_navigation_screen.dart), [`lib/screens/beranda_screen.dart`](lib/screens/beranda_screen.dart), [`lib/screens/splash_screen.dart`](lib/screens/splash_screen.dart), [`lib/screens/login_screen.dart`](lib/screens/login_screen.dart), [`lib/screens/hotspot_screen.dart`](lib/screens/hotspot_screen.dart), [`pubspec.yaml`](pubspec.yaml)
+- **Fitur Kunci**:
+  - **Clean Seamless Top Bar & Floating Pill Bottom Navigation**: Top bar flat M3 dengan tombol aksi tonal, dipadukan navigasi bawah kapsul mengambang (*floating pill*) + animasi transisi antar-menu (*Shared-Axis X*).
+  - **Opsi `Style Widget` Dashboard (`Standar Material 3` vs `Material You Expressive`)**: Pilihan gaya keseluruhan widget dashboard melalui menu titik 3 atas.
+  - **Splash Screen 3 Babak & Login Minimalis**: Ilustrasi evolusi purba → colok kabel → dunia modern, serta pembersihan header login + animasi transisi bertahap.
+  - **Edit Voucher Hotspot (Clear MAC)**: Menampilkan status kuncian MAC address pada modal edit voucher lengkap dengan tombol **Clear MAC** instan.
+  - **Peningkatan Versi Aplikasi**: Versi dinaikkan ke `1.1.0+2`.
+
+---
+
 ## 📜 Log Riwayat Git Commit
 
 ```text
