@@ -1563,7 +1563,12 @@ class HotspotScreenState extends State<HotspotScreen> {
 
     return ListView(
       controller: _voucherScrollController,
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        (_selectedVoucherIds.isEmpty ? 84 : 12) + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         // M3 Status Filter Buttons on Top (Semua, Aktif, Menunggu)
         SingleChildScrollView(
@@ -1880,7 +1885,12 @@ class HotspotScreenState extends State<HotspotScreen> {
 
     return ListView(
       controller: _profileScrollController,
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        (_selectedProfileIds.isEmpty ? 84 : 12) + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         if (_profileSearchQuery.isNotEmpty) ...[
           Row(

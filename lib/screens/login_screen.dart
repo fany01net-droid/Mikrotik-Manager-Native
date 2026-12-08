@@ -232,37 +232,22 @@ class _LoginScreenState extends State<LoginScreen>
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // 1. Animated Logo Badge
+                          // 1. Animated Logo Badge (borderless, blends into background)
                           FadeTransition(
                             opacity: _logoFade,
                             child: ScaleTransition(
                               scale: _logoScale,
                               child: Center(
-                                child: Card(
-                                  elevation: widget.isDark ? 4 : 2,
-                                  color: colorScheme.surfaceContainerHigh,
-                                  surfaceTintColor: Colors.transparent,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(24),
-                                    side: BorderSide(
-                                      color: colorScheme.outlineVariant,
-                                    ),
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: SizedBox(
-                                    width: 82,
-                                    height: 82,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(12),
-                                      child: Image.asset(
-                                        'assets/icons/fnet_logo_badge.png',
-                                        fit: BoxFit.contain,
-                                        errorBuilder: (ctx, err, stack) => Icon(
-                                          Icons.satellite_alt_rounded,
-                                          size: 42,
-                                          color: colorScheme.primary,
-                                        ),
-                                      ),
+                                child: SizedBox(
+                                  width: 78,
+                                  height: 78,
+                                  child: Image.asset(
+                                    'assets/icons/fnet_logo_badge.png',
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (ctx, err, stack) => Icon(
+                                      Icons.satellite_alt_rounded,
+                                      size: 48,
+                                      color: colorScheme.primary,
                                     ),
                                   ),
                                 ),

@@ -44,10 +44,10 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 2400),
     )..repeat();
 
-    // 3-Act story timeline (~3.4s, tap anywhere to skip)
+    // 3-Act story timeline (~5.6s, tap anywhere to skip)
     _timelineCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3400),
+      duration: const Duration(milliseconds: 5600),
     );
 
     _enterFade = CurvedAnimation(
@@ -105,9 +105,9 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   String _getStoryStatus(double t) {
-    if (t < 0.32) {
+    if (t < 0.12) {
       return 'Era purba — belum ada koneksi internet';
-    } else if (t < 0.56) {
+    } else if (t < 0.45) {
       return 'Menyambungkan kabel ke jaringan...';
     } else if (t < 0.86) {
       return 'Dunia modern terhubung • menyiapkan router...';
@@ -117,9 +117,9 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   IconData _getPhaseIcon(double t) {
-    if (t < 0.32) {
+    if (t < 0.12) {
       return Icons.wifi_off_rounded;
-    } else if (t < 0.56) {
+    } else if (t < 0.45) {
       return Icons.cable_rounded;
     } else {
       return Icons.public_rounded;
@@ -129,17 +129,18 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final seed = FNetTheme.getSeedColor(widget.themeColor);
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: widget.isDark ? Brightness.dark : Brightness.light,
-    );
-    final theme = Theme.of(context);
+    final theme = widget.isDark
+        ? FNetTheme.darkTheme(seed)
+        : FNetTheme.lightTheme(seed);
+    final colorScheme = theme.colorScheme;
 
-    return GestureDetector(
-      onTap: _skip,
-      behavior: HitTestBehavior.opaque,
-      child: Scaffold(
-        backgroundColor: colorScheme.surface,
+    return Theme(
+      data: theme,
+      child: GestureDetector(
+        onTap: _skip,
+        behavior: HitTestBehavior.opaque,
+        child: Scaffold(
+          backgroundColor: colorScheme.surface,
         body: SafeArea(
           child: AnimatedBuilder(
             animation: Listenable.merge([_loopCtrl, _timelineCtrl]),
@@ -150,22 +151,14 @@ class _SplashScreenState extends State<SplashScreen>
                   (_enterFade.value * _exitFade.value).clamp(0.0, 1.0);
               final overallScale = _exitScale.value;
 
-              // Logo emblem rises smoothly after cable connects (t >= 0.54)
+              // Logo emblem rises smoothly after cable connects (t >= 0.44)
               final logoAppear = Curves.easeOutBack.transform(
-                ((t - 0.52) / 0.18).clamp(0.0, 1.0),
+                ((t - 0.44) / 0.18).clamp(0.0, 1.0),
               );
 
               // Modern sky transition progress
               final modernFactor = Curves.easeInOut.transform(
-                ((t - 0.48) / 0.20).clamp(0.0, 1.0),
-              );
-
-              final stageBg = Color.lerp(
-                colorScheme.surfaceContainerHighest,
-                colorScheme.primaryContainer.withValues(
-                  alpha: widget.isDark ? 0.35 : 0.55,
-                ),
-                modernFactor,
+                ((t - 0.40) / 0.22).clamp(0.0, 1.0),
               );
 
               return Opacity(
@@ -186,86 +179,53 @@ class _SplashScreenState extends State<SplashScreen>
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               // ==========================================
-                              // 1. Illustrated Evolution Stage Card
+                              // 1. Illustrated Evolution Stage (Borderless, matches surface)
                               // ==========================================
-                              Card(
-                                elevation: widget.isDark ? 4 : 2,
-                                color: stageBg,
-                                surfaceTintColor: Colors.transparent,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(28),
-                                  side: BorderSide(
-                                    color: Color.lerp(
-                                          colorScheme.outlineVariant,
-                                          colorScheme.primary.withValues(alpha: 0.5),
-                                          modernFactor,
-                                        ) ??
-                                        colorScheme.outlineVariant,
-                                  ),
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: SizedBox(
-                                  width: double.infinity,
-                                  height: 220,
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      // Animated Vector Scene:
-                                      // Prehistoric -> Plug Cable -> Modern World
-                                      Positioned.fill(
-                                        child: CustomPaint(
-                                          painter: _WorldEvolutionPainter(
-                                            t: t,
-                                            loop: loop,
-                                            colorScheme: colorScheme,
-                                            isDark: widget.isDark,
-                                          ),
+                              SizedBox(
+                                width: double.infinity,
+                                height: 220,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    // Animated Vector Scene:
+                                    // Prehistoric -> Plug Cable -> Modern World
+                                    Positioned.fill(
+                                      child: CustomPaint(
+                                        painter: _WorldEvolutionPainter(
+                                          t: t,
+                                          loop: loop,
+                                          colorScheme: colorScheme,
+                                          isDark: widget.isDark,
                                         ),
                                       ),
+                                    ),
 
-                                      // FNet Badge rising in the Modern World Act
-                                      if (logoAppear > 0.01)
-                                        Positioned(
-                                          top: 20,
-                                          child: Opacity(
-                                            opacity: logoAppear.clamp(0.0, 1.0),
-                                            child: Transform.scale(
-                                              scale: 0.72 + (0.28 * logoAppear),
-                                              child: Card(
-                                                elevation: widget.isDark ? 6 : 3,
-                                                color: colorScheme.surfaceContainerHigh,
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(22),
-                                                  side: BorderSide(
-                                                    color: colorScheme.primary
-                                                        .withValues(alpha: 0.45),
-                                                  ),
-                                                ),
-                                                clipBehavior: Clip.antiAlias,
-                                                child: SizedBox(
-                                                  width: 72,
-                                                  height: 72,
-                                                  child: Padding(
-                                                    padding: const EdgeInsets.all(10),
-                                                    child: Image.asset(
-                                                      'assets/icons/fnet_logo_badge.png',
-                                                      fit: BoxFit.contain,
-                                                      errorBuilder:
-                                                          (ctx, err, stack) => Icon(
-                                                        Icons.satellite_alt_rounded,
-                                                        size: 36,
-                                                        color: colorScheme.primary,
-                                                      ),
-                                                    ),
-                                                  ),
+                                    // FNet Badge rising in the Modern World Act
+                                    if (logoAppear > 0.01)
+                                      Positioned(
+                                        top: 20,
+                                        child: Opacity(
+                                          opacity: logoAppear.clamp(0.0, 1.0),
+                                          child: Transform.scale(
+                                            scale: 0.72 + (0.28 * logoAppear),
+                                            child: SizedBox(
+                                              width: 68,
+                                              height: 68,
+                                              child: Image.asset(
+                                                'assets/icons/fnet_logo_badge.png',
+                                                fit: BoxFit.contain,
+                                                errorBuilder:
+                                                    (ctx, err, stack) => Icon(
+                                                  Icons.satellite_alt_rounded,
+                                                  size: 40,
+                                                  color: colorScheme.primary,
                                                 ),
                                               ),
                                             ),
                                           ),
                                         ),
-                                    ],
-                                  ),
+                                      ),
+                                  ],
                                 ),
                               ),
 
@@ -392,6 +352,7 @@ class _SplashScreenState extends State<SplashScreen>
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -421,36 +382,55 @@ class _WorldEvolutionPainter extends CustomPainter {
 
     // Phase weights
     final modernFade = Curves.easeInOut.transform(
-      ((t - 0.48) / 0.22).clamp(0.0, 1.0),
+      ((t - 0.40) / 0.22).clamp(0.0, 1.0),
     );
     final ancientFade = 1.0 - modernFade;
 
-    // Cable plug motion (0.30 -> 0.50)
+    // Cable carry & plug motion starts right away (0.06 -> 0.42)
     final plugProgress = Curves.easeInOutCubic.transform(
-      ((t - 0.28) / 0.22).clamp(0.0, 1.0),
+      ((t - 0.06) / 0.36).clamp(0.0, 1.0),
     );
-    final isPlugged = t >= 0.49;
+    final isPlugged = t >= 0.41;
 
-    // Spark shockwave right at plug-in (0.49 -> 0.68)
-    final sparkProgress = ((t - 0.49) / 0.19).clamp(0.0, 1.0);
+    // Spark shockwave right at plug-in (0.41 -> 0.62)
+    final sparkProgress = ((t - 0.41) / 0.21).clamp(0.0, 1.0);
 
     // ==========================================
-    // LAYER 1: Ground / Horizon
+    // LAYER 1: Ground / Horizon (blends seamlessly into Scaffold surface)
     // ==========================================
-    final ancientGroundColor = Color.lerp(
-      colorScheme.outlineVariant,
-      colorScheme.surfaceContainerLow,
-      isDark ? 0.5 : 0.2,
-    )!;
+    final ancientGroundColor = colorScheme.outlineVariant.withValues(
+      alpha: isDark ? 0.35 : 0.45,
+    );
     final modernGroundColor = colorScheme.primary.withValues(
-      alpha: isDark ? 0.22 : 0.16,
+      alpha: isDark ? 0.20 : 0.14,
     );
+    final groundBaseColor = Color.lerp(
+      ancientGroundColor,
+      modernGroundColor,
+      modernFade,
+    )!;
+    final groundRect = Rect.fromLTWH(0, groundY, w, h - groundY);
     final groundPaint = Paint()
-      ..color = Color.lerp(ancientGroundColor, modernGroundColor, modernFade)!;
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          groundBaseColor,
+          colorScheme.surface.withValues(alpha: 0.0),
+        ],
+      ).createShader(groundRect);
 
-    canvas.drawRect(
-      Rect.fromLTWH(0, groundY, w, h - groundY),
-      groundPaint,
+    canvas.drawRect(groundRect, groundPaint);
+    canvas.drawLine(
+      Offset(0, groundY),
+      Offset(w, groundY),
+      Paint()
+        ..color = Color.lerp(
+          colorScheme.outlineVariant.withValues(alpha: 0.6),
+          colorScheme.primary.withValues(alpha: 0.35),
+          modernFade,
+        )!
+        ..strokeWidth = 1.2,
     );
 
     // ==========================================
@@ -759,24 +739,33 @@ class _WorldEvolutionPainter extends CustomPainter {
     double sparkProgress,
     double modernFade,
   ) {
-    final cableY = groundY + (h - groundY) * 0.50;
-    final socketX = w * 0.54;
+    final cableY = groundY - 16.0;
+    final socketX = w * 0.56;
 
-    // Plug glides from left (w * 0.30) right into socketX (w * 0.54)
-    final plugTipX = w * 0.30 + (socketX - w * 0.30) * plugProgress;
+    // Plug glides from left (w * 0.20) right into socketX (w * 0.56)
+    final plugTipX = w * 0.20 + (socketX - w * 0.20) * plugProgress;
     final cableColor = Color.lerp(
       colorScheme.onSurfaceVariant,
       colorScheme.primary,
       modernFade,
     )!;
 
-    // Left Cable Wire (curved slightly)
+    // Little character carrying the cable and plugging it into the socket
+    final isWalking = t >= 0.06 && !isPlugged;
+    final carrierFade = t < 0.56
+        ? 1.0
+        : (1.0 - ((t - 0.56) / 0.16).clamp(0.0, 1.0));
+    final walkPhase = (t * 28.0) * math.pi;
+    final stride = isWalking ? math.sin(walkPhase) * 5.0 : 0.0;
+    final bounce = isWalking ? math.sin(walkPhase * 2).abs() * 2.2 : 0.0;
+
+    // Left Cable Wire (held by the little person and sagging gently behind)
     final cablePath = Path()
-      ..moveTo(0, cableY + 6)
+      ..moveTo(0, groundY - 4)
       ..quadraticBezierTo(
         plugTipX * 0.45,
-        cableY - 6 * (1 - plugProgress),
-        plugTipX - 16,
+        groundY - 2 + (isWalking ? math.sin(walkPhase) * 2.0 : 0.0),
+        plugTipX - 18,
         cableY,
       );
     canvas.drawPath(
@@ -784,38 +773,34 @@ class _WorldEvolutionPainter extends CustomPainter {
       Paint()
         ..color = cableColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.0
+        ..strokeWidth = 3.8
         ..strokeCap = StrokeCap.round,
     );
 
-    // RJ45 Plug Body
-    final plugBody = RRect.fromRectAndRadius(
-      Rect.fromLTWH(plugTipX - 18, cableY - 7, 16, 14),
-      const Radius.circular(3.5),
-    );
-    canvas.drawRRect(plugBody, Paint()..color = cableColor);
-
-    // Gold/accent RJ45 connector tip
-    canvas.drawRect(
-      Rect.fromLTWH(plugTipX - 2, cableY - 4.5, 6, 9),
-      Paint()
-        ..color = isPlugged
-            ? colorScheme.primary
-            : colorScheme.tertiary.withValues(alpha: 0.9),
+    // Socket pedestal standing on the ground
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(
+        Rect.fromLTWH(socketX + 6, cableY + 8, 8, groundY - (cableY + 8)),
+        bottomLeft: const Radius.circular(2),
+        bottomRight: const Radius.circular(2),
+      ),
+      Paint()..color = cableColor.withValues(alpha: 0.7),
     );
 
-    // Right Socket Port & Cable to Modern World
+    // Outgoing cable from socket rightwards across the horizon
     canvas.drawPath(
       Path()
-        ..moveTo(socketX + 18, cableY)
-        ..lineTo(w, cableY),
+        ..moveTo(socketX + 20, cableY)
+        ..quadraticBezierTo(socketX + 34, cableY, socketX + 42, groundY - 6)
+        ..lineTo(w, groundY - 6),
       Paint()
         ..color = cableColor.withValues(alpha: isPlugged ? 1.0 : 0.45)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.0
+        ..strokeWidth = 3.6
         ..strokeCap = StrokeCap.round,
     );
 
+    // Socket housing
     final socketBody = RRect.fromRectAndRadius(
       Rect.fromLTWH(socketX, cableY - 8.5, 20, 17),
       const Radius.circular(4),
@@ -843,11 +828,111 @@ class _WorldEvolutionPainter extends CustomPainter {
         ..color = isPlugged ? FNetTheme.emerald : colorScheme.outline,
     );
 
+    // RJ45 Plug Body
+    final plugBody = RRect.fromRectAndRadius(
+      Rect.fromLTWH(plugTipX - 18, cableY - 7, 16, 14),
+      const Radius.circular(3.5),
+    );
+    canvas.drawRRect(plugBody, Paint()..color = cableColor);
+
+    // Gold/accent RJ45 connector tip
+    canvas.drawRect(
+      Rect.fromLTWH(plugTipX - 2, cableY - 4.5, 6, 9),
+      Paint()
+        ..color = isPlugged
+            ? colorScheme.primary
+            : colorScheme.tertiary.withValues(alpha: 0.9),
+    );
+
+    // Draw little person carrying & plugging the RJ45 connector
+    if (carrierFade > 0.01) {
+      final personX = plugTipX - 25.0;
+      final lean = isWalking ? 2.5 : (isPlugged ? 0.5 : 1.5);
+      final hipY = groundY - 12.0 - bounce;
+      final shoulderY = groundY - 23.0 - bounce;
+      final headCenter = Offset(personX + lean, groundY - 33.0 - bounce);
+
+      final limbPaint = Paint()
+        ..color = colorScheme.onSurface.withValues(alpha: 0.92 * carrierFade)
+        ..strokeWidth = 2.8
+        ..strokeCap = StrokeCap.round;
+
+      final bodyColor = Color.lerp(
+        colorScheme.secondary,
+        colorScheme.primary,
+        modernFade,
+      )!
+          .withValues(alpha: carrierFade);
+
+      // Legs (animated walking stride)
+      canvas.drawLine(
+        Offset(personX - 1.5, hipY),
+        Offset(personX - 2.0 - stride, groundY),
+        limbPaint,
+      );
+      canvas.drawLine(
+        Offset(personX + 1.5, hipY),
+        Offset(personX + 2.0 + stride, groundY),
+        limbPaint,
+      );
+
+      // Torso jacket
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(personX + lean * 0.5, (hipY + shoulderY) * 0.5 - 1),
+            width: 10,
+            height: 14,
+          ),
+          const Radius.circular(5),
+        ),
+        Paint()..color = bodyColor,
+      );
+
+      // Head
+      canvas.drawCircle(
+        headCenter,
+        5.5,
+        Paint()
+          ..color = colorScheme.onSurface.withValues(alpha: 0.92 * carrierFade),
+      );
+
+      // Arms: hold and push the plug while walking, raise briefly in celebration once plugged
+      if (!isPlugged) {
+        canvas.drawLine(
+          Offset(personX + lean + 2, shoulderY),
+          Offset(plugTipX - 11, cableY - 2),
+          limbPaint,
+        );
+        canvas.drawLine(
+          Offset(personX + lean - 1, shoulderY + 2),
+          Offset(plugTipX - 14, cableY + 3),
+          limbPaint,
+        );
+      } else {
+        final cheerLift = (sparkProgress * 6.0).clamp(0.0, 5.0);
+        canvas.drawLine(
+          Offset(personX + lean + 2, shoulderY),
+          Offset(personX + lean + 10, shoulderY - 6 - cheerLift),
+          limbPaint,
+        );
+        canvas.drawLine(
+          Offset(personX + lean - 2, shoulderY),
+          Offset(personX + lean - 9, shoulderY - 5 - cheerLift),
+          limbPaint,
+        );
+      }
+    }
+
     // Flowing Data Packet Dot along cable after plugged in!
     if (isPlugged) {
-      final packetX = w * ((loop * 1.4) % 1.0);
+      final packetT = (loop * 1.4) % 1.0;
+      final packetX = w * packetT;
+      final packetY = packetX <= socketX
+          ? groundY - 4 + (cableY - (groundY - 4)) * (packetX / socketX).clamp(0.0, 1.0)
+          : (packetX <= socketX + 42 ? cableY : groundY - 6);
       canvas.drawCircle(
-        Offset(packetX, cableY),
+        Offset(packetX, packetY),
         3.5,
         Paint()..color = colorScheme.onPrimaryContainer,
       );

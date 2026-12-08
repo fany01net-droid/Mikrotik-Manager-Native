@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fnet/main.dart';
 import 'package:fnet/models/mikrotik_models.dart';
 import 'package:fnet/screens/dhcp_screen.dart';
+import 'package:fnet/screens/main_navigation_screen.dart';
+import 'package:fnet/screens/pppoe_screen.dart';
 import 'package:fnet/screens/splash_screen.dart';
 import 'package:fnet/widgets/loading_indicator_m3e.dart';
 import 'package:fnet/widgets/user_card_m3.dart';
@@ -19,6 +21,7 @@ void main() {
     expect(find.text('Mikrotik Manager'), findsWidgets);
     expect(find.text('Masuk untuk mengelola router MikroTik.'), findsOneWidget);
     expect(find.text('Masuk'), findsOneWidget);
+    expect(find.byType(Card), findsNothing);
   });
 
   testWidgets('MikrotikManagerApp loads main navigation and home content when logged in', (WidgetTester tester) async {
@@ -244,6 +247,25 @@ void main() {
     expect(finished, isTrue);
   });
 
+  testWidgets('SplashScreen has no rounded stage Card and matches surface background in light and dark modes', (WidgetTester tester) async {
+    for (final isDark in [true, false]) {
+      await tester.pumpWidget(MaterialApp(
+        home: SplashScreen(
+          onFinish: () {},
+          themeColor: 'blue',
+          isDark: isDark,
+        ),
+      ));
+
+      await tester.pump(const Duration(milliseconds: 2200));
+
+      expect(find.byType(Card), findsNothing);
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      final scaffoldCtx = tester.element(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, equals(Theme.of(scaffoldCtx).colorScheme.surface));
+    }
+  });
+
   test('AppUser model and multi-user storage with superuser and biasa roles', () async {
     const user = AppUser(
       id: 'test-user-1',
@@ -345,5 +367,37 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Style Widget Dashboard'), findsNothing);
+  });
+
+  testWidgets('MainNavigationScreen forwards floating bottom nav bar height into child viewPadding for FAB clearance', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MikrotikManagerApp(
+      initialLoggedIn: true,
+      initialTheme: 'dark',
+      showSplash: false,
+    ));
+
+    await tester.pump(const Duration(milliseconds: 700));
+
+    // Switch to PPPoE tab (which hosts a nested Scaffold with FloatingActionButton)
+    await tester.tap(find.byTooltip('PPPoE'));
+    await tester.pumpAndSettle();
+
+    final pppoeContext = tester.element(find.byType(PppoeScreen));
+    final navBarCard = find.ancestor(
+      of: find.byTooltip('Hotspot'),
+      matching: find.byType(Card),
+    );
+    final navBarTop = tester.getTopLeft(navBarCard).dy;
+    final screenHeight = tester.getSize(find.byType(MainNavigationScreen)).height;
+    final navBarOccupiedHeight = screenHeight - navBarTop;
+
+    final mq = MediaQuery.of(pppoeContext);
+    expect(mq.padding.bottom, greaterThanOrEqualTo(navBarOccupiedHeight - 1.0));
+    expect(mq.viewPadding.bottom, greaterThanOrEqualTo(navBarOccupiedHeight - 1.0));
   });
 }

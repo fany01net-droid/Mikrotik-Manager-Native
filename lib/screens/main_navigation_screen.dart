@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/mikrotik_models.dart';
 import '../services/storage_service.dart';
@@ -595,45 +596,59 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Single
           ),
         ),
       ),
-      body: SlideTransition(
-        position: _bodySlide,
-        child: FadeTransition(
-          opacity: _menuFade,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            reverseDuration: const Duration(milliseconds: 220),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) {
-              final isIncoming = child.key == ValueKey<int>(_currentPageIndex);
-              final isForward = _currentPageIndex >= _previousPageIndex;
-              final beginOffset = isIncoming
-                  ? Offset(isForward ? 0.08 : -0.08, 0.0)
-                  : Offset(isForward ? -0.05 : 0.05, 0.0);
+      body: Builder(
+        builder: (bodyContext) {
+          final mq = MediaQuery.of(bodyContext);
+          return MediaQuery(
+            // Forward Scaffold.extendBody bottom padding into viewPadding so nested Scaffolds
+            // place FloatingActionButtons and SnackBars above the floating pill navigation bar.
+            data: mq.copyWith(
+              viewPadding: mq.viewPadding.copyWith(
+                bottom: math.max(mq.viewPadding.bottom, mq.padding.bottom),
+              ),
+            ),
+            child: SlideTransition(
+              position: _bodySlide,
+              child: FadeTransition(
+                opacity: _menuFade,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  reverseDuration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) {
+                    final isIncoming = child.key == ValueKey<int>(_currentPageIndex);
+                    final isForward = _currentPageIndex >= _previousPageIndex;
+                    final beginOffset = isIncoming
+                        ? Offset(isForward ? 0.08 : -0.08, 0.0)
+                        : Offset(isForward ? -0.05 : 0.05, 0.0);
 
-              return FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: beginOffset,
-                    end: Offset.zero,
-                  ).animate(animation),
-                  child: ScaleTransition(
-                    scale: Tween<double>(
-                      begin: isIncoming ? 0.985 : 1.0,
-                      end: 1.0,
-                    ).animate(animation),
-                    child: child,
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: beginOffset,
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: ScaleTransition(
+                          scale: Tween<double>(
+                            begin: isIncoming ? 0.985 : 1.0,
+                            end: 1.0,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                    );
+                  },
+                  child: KeyedSubtree(
+                    key: ValueKey<int>(_currentPageIndex),
+                    child: _buildActivePage(_currentPageIndex, active),
                   ),
                 ),
-              );
-            },
-            child: KeyedSubtree(
-              key: ValueKey<int>(_currentPageIndex),
-              child: _buildActivePage(_currentPageIndex, active),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
       bottomNavigationBar: SlideTransition(
         position: _navBarSlide,
