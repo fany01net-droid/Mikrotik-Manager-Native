@@ -330,7 +330,7 @@ class HotspotScreenState extends State<HotspotScreen> {
     }
   }
 
-  Future<void> _handleResetMac(HotspotUser user) async {
+  Future<bool> _handleResetMac(HotspotUser user) async {
     try {
       await MikrotikApiService.instance.updateHotspotUser(widget.profile, user.id, {
         'mac-address': '00:00:00:00:00:00',
@@ -349,6 +349,7 @@ class HotspotScreenState extends State<HotspotScreen> {
         );
       }
       refreshData();
+      return true;
     } catch (e) {
       if (mounted) {
         ToastBanner.show(
@@ -357,6 +358,7 @@ class HotspotScreenState extends State<HotspotScreen> {
           type: ToastType.error,
         );
       }
+      return false;
     }
   }
 
@@ -702,6 +704,8 @@ class HotspotScreenState extends State<HotspotScreen> {
 
     String selectedProfile = editingUser?.profile ??
         (availableProfiles.isNotEmpty ? availableProfiles.first.name : (_profiles.isNotEmpty ? _profiles.first.name : 'default'));
+    bool macCleared = false;
+    bool isClearingMac = false;
 
     showModalBottomSheet(
       context: context,
@@ -792,6 +796,118 @@ class HotspotScreenState extends State<HotspotScreen> {
                       prefixIcon: Icon(Icons.notes_outlined),
                     ),
                   ),
+
+                  if (isEditing) ...[
+                    const SizedBox(height: 14),
+                    Builder(
+                      builder: (context) {
+                        final rawMac = editingUser.macAddress.trim();
+                        final hasLockedMac = !macCleared &&
+                            rawMac.isNotEmpty &&
+                            rawMac != '00:00:00:00:00:00';
+                        return Card.outlined(
+                          margin: EdgeInsets.zero,
+                          color: hasLockedMac
+                              ? colorScheme.secondaryContainer.withValues(alpha: 0.35)
+                              : colorScheme.surfaceContainerLow,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(
+                              color: hasLockedMac
+                                  ? colorScheme.primary.withValues(alpha: 0.4)
+                                  : colorScheme.outlineVariant,
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: hasLockedMac
+                                      ? colorScheme.primaryContainer
+                                      : colorScheme.surfaceContainerHighest,
+                                  foregroundColor: hasLockedMac
+                                      ? colorScheme.onPrimaryContainer
+                                      : colorScheme.onSurfaceVariant,
+                                  child: Icon(
+                                    hasLockedMac
+                                        ? Icons.phonelink_lock_rounded
+                                        : Icons.phonelink_setup_rounded,
+                                    size: 18,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Kuncian MAC Address',
+                                        style: theme.textTheme.labelMedium?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      SelectableText(
+                                        hasLockedMac
+                                            ? rawMac
+                                            : (macCleared
+                                                ? 'MAC dibersihkan (bebas login ulang)'
+                                                : 'Belum terkunci (bebas)'),
+                                        style: FNetTheme.monoStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: hasLockedMac
+                                              ? colorScheme.onSurface
+                                              : colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (hasLockedMac) ...[
+                                  const SizedBox(width: 8),
+                                  FilledButton.tonalIcon(
+                                    onPressed: isClearingMac
+                                        ? null
+                                        : () async {
+                                            setModalState(() => isClearingMac = true);
+                                            final ok = await _handleResetMac(editingUser);
+                                            if (!ctx.mounted) return;
+                                            setModalState(() {
+                                              isClearingMac = false;
+                                              if (ok) macCleared = true;
+                                            });
+                                          },
+                                    icon: isClearingMac
+                                        ? const SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                          )
+                                        : const Icon(Icons.link_off_rounded, size: 16),
+                                    label: const Text('Clear MAC'),
+                                    style: FilledButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 24),
 
                   FilledButton(
@@ -1447,7 +1563,7 @@ class HotspotScreenState extends State<HotspotScreen> {
 
     return ListView(
       controller: _voucherScrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom),
       children: [
         // M3 Status Filter Buttons on Top (Semua, Aktif, Menunggu)
         SingleChildScrollView(
@@ -1653,7 +1769,7 @@ class HotspotScreenState extends State<HotspotScreen> {
 
     return ListView(
       controller: _activeScrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom),
       children: [
         if (_activeSearchQuery.isNotEmpty) ...[
           Row(
@@ -1764,7 +1880,7 @@ class HotspotScreenState extends State<HotspotScreen> {
 
     return ListView(
       controller: _profileScrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom),
       children: [
         if (_profileSearchQuery.isNotEmpty) ...[
           Row(

@@ -554,7 +554,7 @@ class DhcpScreenState extends State<DhcpScreen> {
                     color: colorScheme.primary,
                     child: ListView(
                       controller: _leaseScrollController,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      padding: EdgeInsets.fromLTRB(16, 14, 16, 14 + MediaQuery.paddingOf(context).bottom),
                       children: [
                         // Server Filter row
                         if (servers.length > 1) ...[

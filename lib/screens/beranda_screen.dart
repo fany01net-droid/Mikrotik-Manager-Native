@@ -143,6 +143,7 @@ class BerandaScreenState extends State<BerandaScreen> {
   List<String> _cardOrder = List.from(_allCardKeys);
   Map<String, bool> _cardVisibility = {for (final k in _allCardKeys) k: true};
   Map<String, String> _cardStyles = Map.from(_defaultCardStyles);
+  String _dashboardThemeStyle = 'standard'; // 'standard' | 'm3_you'
 
   Future<void> _loadDashboardCustomization() async {
     try {
@@ -186,6 +187,14 @@ class BerandaScreenState extends State<BerandaScreen> {
         });
       }
 
+      // 4. Overall Dashboard Widget Theme Style ('standard' | 'm3_you')
+      final savedThemeStyle = prefs.getString('dashboard_theme_style_$pId');
+      if (savedThemeStyle == 'standard' || savedThemeStyle == 'm3_you') {
+        _dashboardThemeStyle = savedThemeStyle!;
+      } else {
+        _dashboardThemeStyle = 'standard';
+      }
+
       if (mounted) setState(() {});
     } catch (_) {}
   }
@@ -197,6 +206,7 @@ class BerandaScreenState extends State<BerandaScreen> {
       await prefs.setStringList('dashboard_card_order_$pId', _cardOrder);
       await prefs.setString('dashboard_card_visibility_$pId', jsonEncode(_cardVisibility));
       await prefs.setString('dashboard_card_styles_$pId', jsonEncode(_cardStyles));
+      await prefs.setString('dashboard_theme_style_$pId', _dashboardThemeStyle);
     } catch (_) {}
   }
 
@@ -205,6 +215,7 @@ class BerandaScreenState extends State<BerandaScreen> {
       _cardOrder = List.from(_allCardKeys);
       _cardVisibility = {for (final k in _allCardKeys) k: true};
       _cardStyles = Map.from(_defaultCardStyles);
+      _dashboardThemeStyle = 'standard';
     });
     await _saveDashboardCustomization();
     if (mounted) {
@@ -665,7 +676,12 @@ class BerandaScreenState extends State<BerandaScreen> {
       color: colorScheme.primary,
       child: ReorderableListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         buildDefaultDragHandles: false,
         proxyDecorator: (child, index, animation) {
           return Material(
@@ -716,6 +732,186 @@ class BerandaScreenState extends State<BerandaScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  void openWidgetStyleSheet() {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final colorScheme = theme.colorScheme;
+
+        Widget buildStyleOption({
+          required String value,
+          required String title,
+          required String subtitle,
+          required IconData icon,
+          required String badgeLabel,
+        }) {
+          final isSelected = _dashboardThemeStyle == value;
+          return Card.outlined(
+            margin: EdgeInsets.zero,
+            color: isSelected
+                ? colorScheme.primaryContainer.withValues(alpha: 0.45)
+                : colorScheme.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+              side: BorderSide(
+                color: isSelected ? colorScheme.primary : colorScheme.outlineVariant,
+                width: isSelected ? 1.8 : 1,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                setState(() {
+                  _dashboardThemeStyle = value;
+                });
+                Navigator.pop(sheetContext);
+                _saveDashboardCustomization();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Style widget dashboard diubah ke $title'),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: isSelected
+                          ? colorScheme.primary
+                          : colorScheme.surfaceContainerHighest,
+                      foregroundColor: isSelected
+                          ? colorScheme.onPrimary
+                          : colorScheme.onSurfaceVariant,
+                      child: Icon(icon, size: 22),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  title,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Badge(
+                                label: Text(
+                                  badgeLabel,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                backgroundColor: isSelected
+                                    ? colorScheme.primary
+                                    : colorScheme.secondaryContainer,
+                                textColor: isSelected
+                                    ? colorScheme.onPrimary
+                                    : colorScheme.onSecondaryContainer,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      isSelected
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      color: isSelected
+                          ? colorScheme.primary
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.style_rounded, color: colorScheme.primary, size: 24),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Style Widget Dashboard',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            'Pilih tema visual untuk seluruh kartu di dashboard',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                buildStyleOption(
+                  value: 'standard',
+                  title: 'Standar Material 3',
+                  subtitle: 'Kartu klasik ringkas dengan gauge lingkaran dan tabel daftar.',
+                  icon: Icons.view_agenda_outlined,
+                  badgeLabel: 'Default',
+                ),
+                const SizedBox(height: 12),
+                buildStyleOption(
+                  value: 'm3_you',
+                  title: 'Material You Expressive',
+                  subtitle: 'Kartu tonal membulat besar, angka metrik ekspresif, pil status & tata letak bento.',
+                  icon: Icons.auto_awesome_rounded,
+                  badgeLabel: 'M3 You',
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -917,6 +1113,20 @@ class BerandaScreenState extends State<BerandaScreen> {
     String tempStatus,
     String voltStatus,
   ) {
+    if (_dashboardThemeStyle == 'm3_you') {
+      return _buildM3YouDashboardCard(
+        key,
+        context,
+        colorScheme,
+        theme,
+        temperature,
+        voltage,
+        peakRate,
+        tempStatus,
+        voltStatus,
+      );
+    }
+
     final style = _cardStyles[key] ?? _defaultCardStyles[key]!;
 
     switch (key) {
@@ -1008,7 +1218,9 @@ class BerandaScreenState extends State<BerandaScreen> {
                     icon: Icon(Icons.more_vert, size: 20, color: colorScheme.onSurfaceVariant),
                     tooltip: 'Opsi Dashboard',
                     onSelected: (val) {
-                      if (val == 'edit') {
+                      if (val == 'style') {
+                        openWidgetStyleSheet();
+                      } else if (val == 'edit') {
                         openCustomizeSheet();
                       } else if (val == 'show_all') {
                         showAllWidgets();
@@ -1017,6 +1229,16 @@ class BerandaScreenState extends State<BerandaScreen> {
                       }
                     },
                     itemBuilder: (ctx) => [
+                      const PopupMenuItem(
+                        value: 'style',
+                        child: Row(
+                          children: [
+                            Icon(Icons.style_outlined, size: 18),
+                            SizedBox(width: 8),
+                            Text('Style Widget'),
+                          ],
+                        ),
+                      ),
                       const PopupMenuItem(
                         value: 'edit',
                         child: Row(
@@ -2822,6 +3044,1140 @@ class BerandaScreenState extends State<BerandaScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // =========================================================================
+  // MATERIAL YOU EXPRESSIVE (M3 YOU) DASHBOARD WIDGETS (Ref: ui_adpotp.jpg)
+  // =========================================================================
+
+  Widget _buildM3YouCard({
+    required ColorScheme colorScheme,
+    required Widget child,
+    Color? color,
+    EdgeInsetsGeometry padding = const EdgeInsets.all(20),
+  }) {
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      color: color ?? colorScheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: padding, child: child),
+    );
+  }
+
+  Widget _buildM3YouDashboardCard(
+    String key,
+    BuildContext context,
+    ColorScheme colorScheme,
+    ThemeData theme,
+    double? temperature,
+    double? voltage,
+    double peakRate,
+    String tempStatus,
+    String voltStatus,
+  ) {
+    switch (key) {
+      case 'identity':
+        return _buildM3YouIdentity(context, colorScheme, theme);
+      case 'gauges':
+        return _buildM3YouGauges(context, colorScheme, theme);
+      case 'clients_summary':
+        return _buildM3YouClientsSummary(context, colorScheme, theme);
+      case 'traffic':
+        return _buildM3YouTraffic(context, colorScheme, theme, peakRate);
+      case 'interfaces_status':
+        return _buildM3YouInterfacesStatus(context, colorScheme, theme);
+      case 'storage_health':
+        return _buildM3YouStorageHealth(
+          context,
+          colorScheme,
+          theme,
+          temperature,
+          voltage,
+          tempStatus,
+          voltStatus,
+        );
+      case 'hardware_specs':
+        return _buildM3YouHardwareSpecs(context, colorScheme, theme);
+      case 'quick_actions':
+        return _buildM3YouQuickActions(context, colorScheme, theme);
+      case 'public_ip':
+        return _buildM3YouPublicIp(context, colorScheme, theme);
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _buildM3YouIdentity(
+    BuildContext context,
+    ColorScheme colorScheme,
+    ThemeData theme,
+  ) {
+    final routerName = _identity.isNotEmpty ? _identity : widget.profile.name;
+    final versionLabel =
+        _resource.version.isNotEmpty ? 'v${_resource.version}' : 'RouterOS';
+
+    return _buildM3YouCard(
+      colorScheme: colorScheme,
+      color: colorScheme.surfaceContainerHigh,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
+                child: const Icon(Icons.router_rounded, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  routerName,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Chip(
+                label: Text(
+                  versionLabel,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: colorScheme.onPrimaryContainer,
+                  ),
+                ),
+                backgroundColor: colorScheme.primaryContainer,
+                side: BorderSide.none,
+                shape: const StadiumBorder(),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Uptime Aktif',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _resource.uptime.isNotEmpty ? _resource.uptime : '0s',
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.primary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuButton<String>(
+                icon: Icon(
+                  Icons.more_horiz_rounded,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                tooltip: 'Opsi Dashboard',
+                onSelected: (val) {
+                  if (val == 'style') {
+                    openWidgetStyleSheet();
+                  } else if (val == 'edit') {
+                    openCustomizeSheet();
+                  } else if (val == 'show_all') {
+                    showAllWidgets();
+                  } else if (val == 'reset') {
+                    resetAllDashboardSettings();
+                  }
+                },
+                itemBuilder: (ctx) => const [
+                  PopupMenuItem(
+                    value: 'style',
+                    child: Row(
+                      children: [
+                        Icon(Icons.style_outlined, size: 18),
+                        SizedBox(width: 8),
+                        Text('Style Widget'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.dashboard_customize_outlined, size: 18),
+                        SizedBox(width: 8),
+                        Text('Edit Gaya & Widget'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'show_all',
+                    child: Row(
+                      children: [
+                        Icon(Icons.visibility_outlined, size: 18),
+                        SizedBox(width: 8),
+                        Text('Tampilkan Semua'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuDivider(),
+                  PopupMenuItem(
+                    value: 'reset',
+                    child: Row(
+                      children: [
+                        Icon(Icons.restart_alt_rounded, size: 18),
+                        SizedBox(width: 8),
+                        Text('Reset Tata Letak'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          // Pill info strip inspired by ui_adpotp.jpg
+          Card.filled(
+            margin: EdgeInsets.zero,
+            color: colorScheme.surfaceContainer,
+            shape: const StadiumBorder(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 10,
+                    backgroundColor: colorScheme.onSurfaceVariant,
+                    foregroundColor: colorScheme.surface,
+                    child: const Icon(Icons.info_rounded, size: 13),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '${widget.profile.host}:${widget.profile.port} • ${_resource.boardName.isNotEmpty ? _resource.boardName : _resource.architectureName}',
+                      style: FNetTheme.monoStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildM3YouGauges(
+    BuildContext context,
+    ColorScheme colorScheme,
+    ThemeData theme,
+  ) {
+    final cpuValue = _resource.cpuLoad.clamp(0, 100);
+    final memValue = _resource.memoryLoadPercent.clamp(0, 100);
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Left Bento Card: Tonal Accent (like "Live • Wi-Fi" in ui_adpotp.jpg)
+          Expanded(
+            child: _buildM3YouCard(
+              colorScheme: colorScheme,
+              color: colorScheme.secondaryContainer,
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'CPU • ${_resource.cpuCount} Core',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: colorScheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        '${_resource.cpuFrequency} MHz',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSecondaryContainer
+                              .withValues(alpha: 0.78),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      CircleAvatar(
+                        radius: 17,
+                        backgroundColor: colorScheme.onSecondaryContainer,
+                        foregroundColor: colorScheme.secondaryContainer,
+                        child: const Icon(Icons.memory_rounded, size: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '$cpuValue%',
+                            style: theme.textTheme.displaySmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: colorScheme.onSecondaryContainer,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Card.filled(
+                    margin: EdgeInsets.zero,
+                    color: colorScheme.surface.withValues(alpha: 0.35),
+                    shape: const StadiumBorder(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      child: Text(
+                        _resource.architectureName.isNotEmpty
+                            ? _resource.architectureName
+                            : 'Beban CPU',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.onSecondaryContainer,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+
+          // Right Bento Card: Neutral Surface + Thick Rounded Bar (like "Today by network" in ui_adpotp.jpg)
+          Expanded(
+            child: _buildM3YouCard(
+              colorScheme: colorScheme,
+              color: colorScheme.surfaceContainerHighest,
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Memori RAM',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Center(
+                    child: Text(
+                      '$memValue%',
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Center(
+                    child: Text(
+                      '${FormatUtils.formatBytes(_resource.freeMemory)} bebas',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: LinearProgressIndicator(
+                      value: memValue / 100.0,
+                      minHeight: 14,
+                      backgroundColor: colorScheme.surfaceContainerLow,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        memValue >= 85 ? colorScheme.error : colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildM3YouClientsSummary(
+    BuildContext context,
+    ColorScheme colorScheme,
+    ThemeData theme,
+  ) {
+    final totalClients =
+        _pppoeActiveCount + _hotspotActiveCount + _dhcpLeasesCount;
+
+    Widget buildClientPill({
+      required String label,
+      required int count,
+      required IconData icon,
+      required int tabIndex,
+      required Color bg,
+      required Color fg,
+    }) {
+      return Expanded(
+        child: Card.filled(
+          margin: EdgeInsets.zero,
+          color: bg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => widget.onNavigateTab?.call(tabIndex),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+              child: Column(
+                children: [
+                  Icon(icon, size: 20, color: fg),
+                  const SizedBox(height: 6),
+                  Text(
+                    '$count',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: fg,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: fg.withValues(alpha: 0.85),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return _buildM3YouCard(
+      colorScheme: colorScheme,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Klien Terhubung',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      '$totalClients Total',
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Chip(
+                label: const Text('Aktif'),
+                avatar: Icon(
+                  Icons.people_rounded,
+                  size: 16,
+                  color: colorScheme.onPrimaryContainer,
+                ),
+                backgroundColor: colorScheme.primaryContainer,
+                side: BorderSide.none,
+                shape: const StadiumBorder(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              buildClientPill(
+                label: 'PPPoE',
+                count: _pppoeActiveCount,
+                icon: Icons.group_rounded,
+                tabIndex: 1,
+                bg: colorScheme.primaryContainer,
+                fg: colorScheme.onPrimaryContainer,
+              ),
+              const SizedBox(width: 8),
+              buildClientPill(
+                label: 'Hotspot',
+                count: _hotspotActiveCount,
+                icon: Icons.wifi_rounded,
+                tabIndex: 2,
+                bg: colorScheme.secondaryContainer,
+                fg: colorScheme.onSecondaryContainer,
+              ),
+              const SizedBox(width: 8),
+              buildClientPill(
+                label: 'DHCP',
+                count: _dhcpLeasesCount,
+                icon: Icons.lan_rounded,
+                tabIndex: 3,
+                bg: colorScheme.surfaceContainerHighest,
+                fg: colorScheme.onSurface,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildM3YouTraffic(
+    BuildContext context,
+    ColorScheme colorScheme,
+    ThemeData theme,
+    double peakRate,
+  ) {
+    final currentRx = _trafficPoints.isNotEmpty ? _trafficPoints.last.rx : 0.0;
+    final currentTx = _trafficPoints.isNotEmpty ? _trafficPoints.last.tx : 0.0;
+
+    return _buildM3YouCard(
+      colorScheme: colorScheme,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: Text(
+                  'Live • ${_selectedInterfaceName.isNotEmpty ? _selectedInterfaceName : "Trafik"}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Chip(
+                label: const Text('LIVE'),
+                backgroundColor: colorScheme.primaryContainer,
+                labelStyle: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: colorScheme.onPrimaryContainer,
+                ),
+                side: BorderSide.none,
+                shape: const StadiumBorder(),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Card.filled(
+                  margin: EdgeInsets.zero,
+                  color: colorScheme.primaryContainer.withValues(alpha: 0.65),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 11,
+                              backgroundColor: colorScheme.onPrimaryContainer,
+                              foregroundColor: colorScheme.primaryContainer,
+                              child: const Icon(
+                                Icons.arrow_downward_rounded,
+                                size: 13,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Download',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colorScheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${currentRx.toStringAsFixed(2)} Mbps',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Card.filled(
+                  margin: EdgeInsets.zero,
+                  color: colorScheme.surfaceContainerHighest,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 11,
+                              backgroundColor: colorScheme.onSurface,
+                              foregroundColor: colorScheme.surface,
+                              child: const Icon(
+                                Icons.arrow_upward_rounded,
+                                size: 13,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Upload',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${currentTx.toStringAsFixed(2)} Mbps',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          LiveTrafficChart(
+            points: _trafficPoints,
+            peakRate: peakRate,
+            interfaceName: _selectedInterfaceName,
+          ),
+          const SizedBox(height: 14),
+          _buildInterfaceChoiceChips(colorScheme, theme),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildM3YouInterfacesStatus(
+    BuildContext context,
+    ColorScheme colorScheme,
+    ThemeData theme,
+  ) {
+    final upCount = _interfaces.where((i) => i.running && !i.disabled).length;
+    return _buildM3YouCard(
+      colorScheme: colorScheme,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Status Interface',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Chip(
+                label: Text('$upCount/${_interfaces.length} UP'),
+                backgroundColor: colorScheme.primaryContainer,
+                labelStyle: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: colorScheme.onPrimaryContainer,
+                ),
+                side: BorderSide.none,
+                shape: const StadiumBorder(),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_interfaces.isEmpty)
+            Text(
+              'Tidak ada interface terdeteksi.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _interfaces.map((iface) {
+                final isUp = iface.running && !iface.disabled;
+                return ActionChip(
+                  avatar: CircleAvatar(
+                    radius: 5,
+                    backgroundColor: isUp
+                        ? FNetTheme.emerald
+                        : (iface.disabled
+                            ? colorScheme.error
+                            : colorScheme.outline),
+                  ),
+                  label: Text(
+                    iface.name,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  backgroundColor: isUp
+                      ? colorScheme.primaryContainer.withValues(alpha: 0.45)
+                      : colorScheme.surfaceContainerHighest,
+                  side: BorderSide.none,
+                  shape: const StadiumBorder(),
+                  onPressed: () {
+                    setState(() {
+                      _selectedInterfaceName = iface.name;
+                      _trafficPoints =
+                          _interfaceTrafficHistory[iface.name] ??
+                              List.generate(
+                                28,
+                                (_) => const TrafficPoint(rx: 0, tx: 0),
+                              );
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildM3YouStorageHealth(
+    BuildContext context,
+    ColorScheme colorScheme,
+    ThemeData theme,
+    double? temperature,
+    double? voltage,
+    String tempStatus,
+    String voltStatus,
+  ) {
+    final hddPercent = _resource.hddLoadPercent.clamp(0, 100);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _buildM3YouCard(
+              colorScheme: colorScheme,
+              color: colorScheme.surfaceContainerHighest,
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Penyimpanan',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '$hddPercent%',
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${FormatUtils.formatBytes(_resource.freeHddSpace)} bebas',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: LinearProgressIndicator(
+                      value: hddPercent / 100.0,
+                      minHeight: 12,
+                      backgroundColor: colorScheme.surfaceContainerLow,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildM3YouCard(
+              colorScheme: colorScheme,
+              color: colorScheme.secondaryContainer,
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Sensor Suhu',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    temperature != null ? '${temperature.toStringAsFixed(0)}°C' : '--',
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    voltage != null
+                        ? '${voltage.toStringAsFixed(1)}V • $voltStatus'
+                        : tempStatus,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSecondaryContainer
+                          .withValues(alpha: 0.8),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 10),
+                  Card.filled(
+                    margin: EdgeInsets.zero,
+                    color: colorScheme.surface.withValues(alpha: 0.35),
+                    shape: const StadiumBorder(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        tempStatus,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildM3YouHardwareSpecs(
+    BuildContext context,
+    ColorScheme colorScheme,
+    ThemeData theme,
+  ) {
+    Widget specTile(String label, String value) {
+      return Card.filled(
+        margin: EdgeInsets.zero,
+        color: colorScheme.surfaceContainer,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                value.isNotEmpty ? value : '-',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return _buildM3YouCard(
+      colorScheme: colorScheme,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Spesifikasi Perangkat',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: specTile('Board', _resource.boardName)),
+              const SizedBox(width: 8),
+              Expanded(child: specTile('Arsitektur', _resource.architectureName)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: specTile(
+                  'CPU',
+                  '${_resource.cpuCount} Core • ${_resource.cpuFrequency} MHz',
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: specTile('Bad Blocks', '${_resource.badBlocks}%'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildM3YouQuickActions(
+    BuildContext context,
+    ColorScheme colorScheme,
+    ThemeData theme,
+  ) {
+    return _buildM3YouCard(
+      colorScheme: colorScheme,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Aksi Cepat',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: refreshData,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Segarkan'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: widget.profile.host));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Host disalin: ${widget.profile.host}'),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                label: const Text('Salin Host'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: openWidgetStyleSheet,
+                icon: const Icon(Icons.style_outlined, size: 18),
+                label: const Text('Style Widget'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildM3YouPublicIp(
+    BuildContext context,
+    ColorScheme colorScheme,
+    ThemeData theme,
+  ) {
+    final ipText =
+        _publicIpInfo.ip.isNotEmpty ? _publicIpInfo.ip : widget.profile.host;
+    final rawIsp = _publicIpInfo.isp.trim();
+    final ispName = (rawIsp.isEmpty ||
+            rawIsp.toLowerCase().contains('cloud') ||
+            rawIsp.toLowerCase().contains('mikrotik'))
+        ? 'SpaceX Starlink'
+        : rawIsp;
+    final sourceText = _publicIpInfo.source.isNotEmpty
+        ? _publicIpInfo.source
+        : 'Starlink Internet Services';
+
+    return _buildM3YouCard(
+      colorScheme: colorScheme,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: colorScheme.primaryContainer,
+                foregroundColor: colorScheme.onPrimaryContainer,
+                child: const Icon(Icons.public_rounded, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ispName,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      sourceText,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton.filledTonal(
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                tooltip: 'Salin IP Publik',
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: ipText));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('IP Publik disalin: $ipText'),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 6),
+              IconButton.filledTonal(
+                icon: _isLoadingPublicIp
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 18),
+                tooltip: 'Perbarui dari Router',
+                onPressed: _isLoadingPublicIp
+                    ? null
+                    : () => _fetchPublicIp(showFeedback: true),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Card.filled(
+            margin: EdgeInsets.zero,
+            color: colorScheme.surfaceContainer,
+            shape: const StadiumBorder(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  SelectableText(
+                    ipText,
+                    style: FNetTheme.monoStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                  if (_publicIpInfo.dnsName.isNotEmpty)
+                    Flexible(
+                      child: Text(
+                        _publicIpInfo.dnsName,
+                        style: FNetTheme.monoStyle(
+                          fontSize: 11,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -34,18 +34,22 @@ void main() {
     ));
 
     expect(find.text('Dashboard'), findsWidgets);
-    expect(find.text('PPPoE'), findsWidgets);
-    expect(find.text('Hotspot'), findsWidgets);
-    expect(find.text('DHCP'), findsWidgets);
-    expect(find.text('Pengaturan'), findsWidgets);
+    expect(find.byTooltip('PPPoE'), findsOneWidget);
+    expect(find.byTooltip('Hotspot'), findsOneWidget);
+    expect(find.byTooltip('DHCP'), findsOneWidget);
+    expect(find.byTooltip('Pengaturan'), findsOneWidget);
     expect(find.text('Memuat data Dashboard...'), findsOneWidget);
 
     // Let menu entrance animation settle so bottom navigation bar is in position
     await tester.pump(const Duration(milliseconds: 700));
 
     // Switch to Pengaturan tab
-    await tester.tap(find.text('Pengaturan').last);
+    await tester.tap(find.byTooltip('Pengaturan'));
     await tester.pumpAndSettle();
+
+    // Active tab shows label in pill, previously active tab shows tooltip
+    expect(find.text('Pengaturan'), findsWidgets);
+    expect(find.byTooltip('Dashboard'), findsOneWidget);
 
     // Verify settings has no 'M. Ihwan', no 'Online' badge, and no 'Tambah Router' / 'Daftar Router' card
     expect(find.text('M. Ihwan'), findsNothing);
@@ -68,7 +72,7 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 700));
 
-    await tester.tap(find.text('Pengaturan').last);
+    await tester.tap(find.byTooltip('Pengaturan'));
     await tester.pumpAndSettle();
 
     // Verify Tambah button exists
@@ -107,7 +111,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
 
     // Tap PPPoE tab - verify while loading
-    await tester.tap(find.text('PPPoE').last);
+    await tester.tap(find.byTooltip('PPPoE'));
     await tester.pump(); // frame 1: loading
     expect(find.byType(TabBar), findsNothing);
     expect(find.byType(LoadingIndicatorM3E), findsWidgets);
@@ -120,7 +124,7 @@ void main() {
     expect(find.byTooltip('Tambah Pelanggan'), findsNothing);
 
     // Tap Hotspot tab - verify while loading
-    await tester.tap(find.text('Hotspot').last);
+    await tester.tap(find.byTooltip('Hotspot'));
     await tester.pump(); // frame 1: loading
     expect(find.byType(TabBar), findsNothing);
     expect(find.byType(LoadingIndicatorM3E), findsWidgets);
@@ -133,7 +137,7 @@ void main() {
     expect(find.byTooltip('Tambah Voucher'), findsNothing);
 
     // Tap DHCP tab - verify while loading
-    await tester.tap(find.text('DHCP').last);
+    await tester.tap(find.byTooltip('DHCP'));
     await tester.pump(); // frame 1: loading
     expect(find.byType(TabBar), findsNothing);
     expect(find.byType(LoadingIndicatorM3E), findsWidgets);
@@ -159,7 +163,7 @@ void main() {
     expect(find.byTooltip('Cari'), findsNothing);
 
     // Switch to PPPoE tab
-    await tester.tap(find.text('PPPoE').last);
+    await tester.tap(find.byTooltip('PPPoE'));
     await tester.pumpAndSettle();
 
     // Verify search icon exists in AppBar and theme icon does not
@@ -238,5 +242,108 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(finished, isTrue);
+  });
+
+  test('AppUser model and multi-user storage with superuser and biasa roles', () async {
+    const user = AppUser(
+      id: 'test-user-1',
+      username: 'operator1',
+      password: 'password123',
+      role: 'biasa',
+    );
+
+    expect(user.isSuperuser, isFalse);
+    expect(user.roleDisplay, 'Biasa');
+
+    final json = user.toJson();
+    final parsed = AppUser.fromJson(json);
+    expect(parsed.id, user.id);
+    expect(parsed.username, user.username);
+    expect(parsed.role, 'biasa');
+
+    const superUser = AppUser(
+      id: 'test-super-1',
+      username: 'admin2',
+      password: 'secretpassword',
+      role: 'superuser',
+    );
+    expect(superUser.isSuperuser, isTrue);
+    expect(superUser.roleDisplay, 'Superuser');
+  });
+
+  testWidgets('Pengaturan can open Kelola Pengguna modal with Material 3 bottom sheet', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MikrotikManagerApp(
+      initialLoggedIn: true,
+      initialTheme: 'dark',
+      showSplash: false,
+    ));
+
+    await tester.pump(const Duration(milliseconds: 700));
+
+    // Switch to Pengaturan tab
+    await tester.tap(find.byTooltip('Pengaturan'));
+    await tester.pumpAndSettle();
+
+    // Scroll until Kelola Pengguna tile is visible
+    await tester.scrollUntilVisible(find.text('Kelola Pengguna & Hak Akses'), 100);
+    expect(find.text('Kelola Pengguna & Hak Akses'), findsOneWidget);
+
+    // Tap to open Kelola Pengguna Modal Bottom Sheet
+    await tester.tap(find.text('Kelola Pengguna & Hak Akses'));
+    await tester.pumpAndSettle();
+
+    // Verify modal bottom sheet content
+    expect(find.textContaining('Kelola Pengguna'), findsWidgets);
+    expect(find.text('Tambah Pengguna Baru'), findsOneWidget);
+    expect(find.text('superadmin'), findsOneWidget);
+
+    // Tap Tambah Pengguna Baru and verify dialog size remains identical across roles
+    await tester.tap(find.text('Tambah Pengguna Baru'));
+    await tester.pumpAndSettle();
+
+    final sizeBiasa = tester.getSize(find.byType(AlertDialog));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Superuser'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final sizeSuperuser = tester.getSize(find.byType(AlertDialog));
+    expect(sizeSuperuser, equals(sizeBiasa));
+  });
+
+  testWidgets('Dashboard 3-dots menu opens Style Widget sheet with Material You Expressive option', (WidgetTester tester) async {
+    await tester.pumpWidget(const MikrotikManagerApp(
+      initialLoggedIn: true,
+      initialTheme: 'dark',
+      showSplash: false,
+    ));
+
+    await tester.pump(const Duration(milliseconds: 700));
+
+    // Open Dashboard 3-dots menu in AppBar
+    await tester.tap(find.byTooltip('Opsi Dashboard').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Style Widget'), findsOneWidget);
+
+    await tester.tap(find.text('Style Widget'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Style Widget Dashboard'), findsOneWidget);
+    expect(find.text('Standar Material 3'), findsOneWidget);
+    expect(find.text('Material You Expressive'), findsOneWidget);
+
+    // Select Material You Expressive
+    await tester.tap(find.text('Material You Expressive'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Style Widget Dashboard'), findsNothing);
   });
 }

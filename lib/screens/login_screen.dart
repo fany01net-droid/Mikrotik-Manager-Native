@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/storage_service.dart';
@@ -20,10 +21,22 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen>
+    with TickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+
+  late AnimationController _entranceCtrl;
+  late AnimationController _shakeCtrl;
+
+  late Animation<double> _logoFade;
+  late Animation<double> _logoScale;
+  late Animation<double> _headerFade;
+  late Animation<Offset> _headerSlide;
+  late Animation<double> _formFade;
+  late Animation<Offset> _formSlide;
+  late Animation<double> _footerFade;
 
   bool _obscurePassword = true;
   bool _rememberMe = false;
@@ -32,6 +45,62 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+
+    _entranceCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+
+    _shakeCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+    );
+
+    _logoFade = CurvedAnimation(
+      parent: _entranceCtrl,
+      curve: const Interval(0.0, 0.45, curve: Curves.easeOut),
+    );
+    _logoScale = Tween<double>(begin: 0.80, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceCtrl,
+        curve: const Interval(0.0, 0.55, curve: Curves.easeOutBack),
+      ),
+    );
+
+    _headerFade = CurvedAnimation(
+      parent: _entranceCtrl,
+      curve: const Interval(0.15, 0.65, curve: Curves.easeOut),
+    );
+    _headerSlide = Tween<Offset>(
+      begin: const Offset(0, 0.14),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _entranceCtrl,
+        curve: const Interval(0.15, 0.65, curve: Curves.easeOutCubic),
+      ),
+    );
+
+    _formFade = CurvedAnimation(
+      parent: _entranceCtrl,
+      curve: const Interval(0.28, 0.85, curve: Curves.easeOut),
+    );
+    _formSlide = Tween<Offset>(
+      begin: const Offset(0, 0.10),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _entranceCtrl,
+        curve: const Interval(0.28, 0.85, curve: Curves.easeOutCubic),
+      ),
+    );
+
+    _footerFade = CurvedAnimation(
+      parent: _entranceCtrl,
+      curve: const Interval(0.50, 1.0, curve: Curves.easeOut),
+    );
+
+    _entranceCtrl.forward();
     _loadSavedCredentials();
   }
 
@@ -73,6 +142,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _entranceCtrl.dispose();
+    _shakeCtrl.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -85,17 +156,13 @@ class _LoginScreenState extends State<LoginScreen> {
       final inputUser = _usernameController.text.trim();
       final inputPass = _passwordController.text;
 
-      final masterAuth = await StorageService.getMasterAuth();
+      final authUser = await StorageService.authenticate(inputUser, inputPass);
 
-      final isValid = (inputUser == masterAuth.username && inputPass == masterAuth.password);
-
-      if (isValid) {
+      if (authUser != null) {
         if (_rememberMe) {
           await StorageService.saveRememberedCredentials(inputUser, inputPass);
-          await StorageService.setSession(true);
         } else {
           await StorageService.clearRememberedCredentials();
-          await StorageService.setSession(true);
         }
         HapticFeedback.mediumImpact();
 
@@ -104,7 +171,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
         ToastBanner.show(
           context,
-          message: 'Sign In berhasil.',
+          message:
+              'Sign In berhasil sebagai ${authUser.username} (${authUser.roleDisplay}).',
           type: ToastType.success,
         );
 
@@ -114,6 +182,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
         if (!mounted) return;
         setState(() => _isLoading = false);
+        _shakeCtrl.forward(from: 0);
 
         ToastBanner.show(
           context,
@@ -121,6 +190,8 @@ class _LoginScreenState extends State<LoginScreen> {
           type: ToastType.error,
         );
       }
+    } else {
+      _shakeCtrl.forward(from: 0);
     }
   }
 
@@ -131,258 +202,319 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
+      body: SafeArea(
+        child: Stack(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.asset(
-                'assets/icons/fnet_logo_badge.png',
-                width: 30,
-                height: 30,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.satellite_alt_rounded,
-                    size: 16,
-                    color: colorScheme.primary,
+            // Centered clean modern login form
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24.0,
+                  vertical: 24.0,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: AnimatedBuilder(
+                    animation: _shakeCtrl,
+                    builder: (context, child) {
+                      final shakeOffset =
+                          math.sin(_shakeCtrl.value * math.pi * 4) *
+                              (1.0 - _shakeCtrl.value) *
+                              10.0;
+                      return Transform.translate(
+                        offset: Offset(shakeOffset, 0),
+                        child: child,
+                      );
+                    },
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 1. Animated Logo Badge
+                          FadeTransition(
+                            opacity: _logoFade,
+                            child: ScaleTransition(
+                              scale: _logoScale,
+                              child: Center(
+                                child: Card(
+                                  elevation: widget.isDark ? 4 : 2,
+                                  color: colorScheme.surfaceContainerHigh,
+                                  surfaceTintColor: Colors.transparent,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(24),
+                                    side: BorderSide(
+                                      color: colorScheme.outlineVariant,
+                                    ),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: SizedBox(
+                                    width: 82,
+                                    height: 82,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: Image.asset(
+                                        'assets/icons/fnet_logo_badge.png',
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (ctx, err, stack) => Icon(
+                                          Icons.satellite_alt_rounded,
+                                          size: 42,
+                                          color: colorScheme.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+
+                          // 2. Animated Header Titles
+                          FadeTransition(
+                            opacity: _headerFade,
+                            child: SlideTransition(
+                              position: _headerSlide,
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'Mikrotik Manager',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.headlineMedium
+                                        ?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.2,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Masuk untuk mengelola router MikroTik.',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 30),
+
+                          // 3. Animated Form Card Inputs
+                          FadeTransition(
+                            opacity: _formFade,
+                            child: SlideTransition(
+                              position: _formSlide,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  TextFormField(
+                                    controller: _usernameController,
+                                    keyboardType: TextInputType.text,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: InputDecoration(
+                                      labelText: 'Username',
+                                      prefixIcon: const Icon(
+                                        Icons.person_outline_rounded,
+                                      ),
+                                      suffixIcon: AnimatedSwitcher(
+                                        duration:
+                                            const Duration(milliseconds: 180),
+                                        child: _usernameController
+                                                .text.isNotEmpty
+                                            ? IconButton(
+                                                key: const ValueKey('clear_u'),
+                                                icon: const Icon(
+                                                  Icons.clear_rounded,
+                                                ),
+                                                onPressed: () {
+                                                  setState(() =>
+                                                      _usernameController
+                                                          .clear());
+                                                },
+                                              )
+                                            : const SizedBox.shrink(
+                                                key: ValueKey('no_clear_u'),
+                                              ),
+                                      ),
+                                    ),
+                                    onChanged: (_) => setState(() {}),
+                                    validator: (val) {
+                                      if (val == null || val.trim().isEmpty) {
+                                        return 'Username tidak boleh kosong';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 14),
+
+                                  TextFormField(
+                                    controller: _passwordController,
+                                    obscureText: _obscurePassword,
+                                    textInputAction: TextInputAction.done,
+                                    onFieldSubmitted: (_) =>
+                                        _isLoading ? null : _handleSignIn(),
+                                    decoration: InputDecoration(
+                                      labelText: 'Password',
+                                      prefixIcon: const Icon(
+                                        Icons.lock_outline_rounded,
+                                      ),
+                                      suffixIcon: IconButton(
+                                        icon: AnimatedSwitcher(
+                                          duration: const Duration(
+                                            milliseconds: 180,
+                                          ),
+                                          child: Icon(
+                                            _obscurePassword
+                                                ? Icons.visibility_outlined
+                                                : Icons.visibility_off_outlined,
+                                            key: ValueKey(_obscurePassword),
+                                          ),
+                                        ),
+                                        onPressed: () {
+                                          setState(() => _obscurePassword =
+                                              !_obscurePassword);
+                                        },
+                                      ),
+                                    ),
+                                    validator: (val) {
+                                      if (val == null || val.isEmpty) {
+                                        return 'Password tidak boleh kosong';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 10),
+
+                                  // Remember Me Row
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () => setState(
+                                      () => _rememberMe = !_rememberMe,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 4,
+                                        horizontal: 4,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Switch(
+                                            value: _rememberMe,
+                                            onChanged: (val) {
+                                              setState(
+                                                  () => _rememberMe = val);
+                                            },
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            'Ingat saya',
+                                            style: theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                              color: colorScheme.onSurface,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 22),
+
+                                  // Sign In Button
+                                  SizedBox(
+                                    height: 52,
+                                    child: FilledButton(
+                                      style: FilledButton.styleFrom(
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                        ),
+                                      ),
+                                      onPressed:
+                                          _isLoading ? null : _handleSignIn,
+                                      child: AnimatedSwitcher(
+                                        duration: const Duration(
+                                          milliseconds: 200,
+                                        ),
+                                        child: _isLoading
+                                            ? SizedBox(
+                                                key: const ValueKey('loading'),
+                                                width: 20,
+                                                height: 20,
+                                                child: LoadingIndicatorM3E(
+                                                  size: 20,
+                                                  color: colorScheme.onPrimary,
+                                                ),
+                                              )
+                                            : const Text(
+                                                'Masuk',
+                                                key: ValueKey('label'),
+                                                style: TextStyle(
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 32),
+
+                          // 4. Subtle Footer
+                          FadeTransition(
+                            opacity: _footerFade,
+                            child: Column(
+                              children: [
+                                Divider(
+                                  color: colorScheme.outlineVariant
+                                      .withValues(alpha: 0.45),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  '© 2026 M. Ihwan • FNet MikroTik Monitor',
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            const Text(
-              'Mikrotik Manager',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-          ],
-        ),
-        centerTitle: false,
-        scrolledUnderElevation: 3,
-        actions: [
-          IconButton(
-            icon: Icon(
-              widget.isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-            ),
-            tooltip: 'Ganti Tema',
-            onPressed: widget.onToggleTheme,
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // App Icon Container
-                  Center(
-                    child: Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                          width: 1.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: colorScheme.primary.withValues(
-                              alpha: widget.isDark ? 0.25 : 0.1,
-                            ),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      padding: const EdgeInsets.all(8),
-                      child: Image.asset(
-                        'assets/icons/fnet_logo_badge.png',
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) => Icon(
-                          Icons.satellite_alt_rounded,
-                          size: 44,
-                          color: colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
 
-                  // Header Titles
-                  Text(
-                    'Mikrotik Manager',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
+            // Minimal floating theme toggle button at top-right (no AppBar)
+            Positioned(
+              top: 8,
+              right: 12,
+              child: FadeTransition(
+                opacity: _logoFade,
+                child: IconButton.filledTonal(
+                  icon: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    child: Icon(
+                      widget.isDark
+                          ? Icons.light_mode_outlined
+                          : Icons.dark_mode_outlined,
+                      key: ValueKey(widget.isDark),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Masuk untuk mengelola router MikroTik.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Username Field
-                  TextFormField(
-                    controller: _usernameController,
-                    keyboardType: TextInputType.text,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      labelText: 'Username',
-                      prefixIcon: const Icon(Icons.person_outline_rounded),
-                      suffixIcon: _usernameController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded),
-                              onPressed: () {
-                                setState(() => _usernameController.clear());
-                              },
-                            )
-                          : null,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      filled: true,
-                      fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                    ),
-                    onChanged: (_) => setState(() {}),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Username tidak boleh kosong';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Password Field
-                  TextFormField(
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    textInputAction: TextInputAction.done,
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock_outline_rounded),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                        ),
-                        onPressed: () {
-                          setState(() => _obscurePassword = !_obscurePassword);
-                        },
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      filled: true,
-                      fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                    ),
-                    validator: (val) {
-                      if (val == null || val.isEmpty) {
-                        return 'Password tidak boleh kosong';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Remember Me Row
-                  Row(
-                    children: [
-                      Switch(
-                        value: _rememberMe,
-                        onChanged: (val) {
-                          setState(() => _rememberMe = val);
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Ingat saya',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Sign In Button
-                  SizedBox(
-                    height: 52,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      onPressed: _isLoading ? null : _handleSignIn,
-                      child: _isLoading
-                          ? SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: LoadingIndicatorM3E(
-                                size: 20,
-                                color: colorScheme.onPrimary,
-                              ),
-                            )
-                          : const Text(
-                              'Masuk',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 36),
-
-                  // Copyright Footer Section
-                  Divider(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '© 2026 M. Ihwan',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'FNet MikroTik Monitor',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colorScheme.outline,
-                    ),
-                  ),
-                ],
+                  tooltip: 'Ganti Tema',
+                  onPressed: widget.onToggleTheme,
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

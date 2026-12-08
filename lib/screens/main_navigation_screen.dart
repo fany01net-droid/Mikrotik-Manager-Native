@@ -31,6 +31,7 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> with SingleTickerProviderStateMixin {
   int _currentPageIndex = 0; // Default: Dashboard
+  int _previousPageIndex = 0;
   bool _isSearching = false;
   String _appBarSearchQuery = '';
   final TextEditingController _appBarSearchController = TextEditingController();
@@ -130,6 +131,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Single
     if (mounted) {
       setState(() {
         _activeProfileId = id;
+        _previousPageIndex = _currentPageIndex;
         _currentPageIndex = 0; // Otomatis berpindah ke Dashboard untuk memuat data router yang dipilih
       });
     }
@@ -144,6 +146,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Single
         'ip': ip,
         'comment': comment,
       };
+      _previousPageIndex = _currentPageIndex;
       _currentPageIndex = 1;
     });
   }
@@ -155,9 +158,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Single
           key: _berandaKey,
           profile: active,
           onNavigateTab: (index) {
-            setState(() {
-              _currentPageIndex = index;
-            });
+            _selectPage(index);
           },
         );
       case 1:
@@ -202,6 +203,442 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Single
     }
   }
 
+  static const List<({IconData icon, IconData selectedIcon, String label})> _navDestinations = [
+    (icon: Icons.speed_outlined, selectedIcon: Icons.speed, label: 'Dashboard'),
+    (icon: Icons.group_outlined, selectedIcon: Icons.group, label: 'PPPoE'),
+    (icon: Icons.wifi_outlined, selectedIcon: Icons.wifi, label: 'Hotspot'),
+    (icon: Icons.lan_outlined, selectedIcon: Icons.lan, label: 'DHCP'),
+    (icon: Icons.settings_outlined, selectedIcon: Icons.settings, label: 'Pengaturan'),
+  ];
+
+  void _selectPage(int index) {
+    if (index == _currentPageIndex) return;
+    setState(() {
+      _previousPageIndex = _currentPageIndex;
+      _currentPageIndex = index;
+      _isSearching = false;
+      _appBarSearchQuery = '';
+      _appBarSearchController.clear();
+    });
+  }
+
+  Widget _buildFloatingBottomNavBar(ThemeData theme, ColorScheme colorScheme) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Center(
+          heightFactor: 1.0,
+          child: Card(
+            elevation: 4,
+            shadowColor: colorScheme.shadow.withValues(alpha: 0.35),
+            color: colorScheme.surfaceContainerHigh,
+            surfaceTintColor: Colors.transparent,
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.75),
+              ),
+            ),
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(_navDestinations.length, (index) {
+                      final dest = _navDestinations[index];
+                      final isSelected = index == _currentPageIndex;
+
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          right: index < _navDestinations.length - 1 ? 2 : 0,
+                        ),
+                        child: isSelected
+                            ? FilledButton.icon(
+                                onPressed: () => _selectPage(index),
+                                icon: Icon(dest.selectedIcon, size: 20),
+                                label: Text(dest.label),
+                                style: FilledButton.styleFrom(
+                                  shape: const StadiumBorder(),
+                                  minimumSize: const Size(0, 48),
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                  textStyle: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              )
+                            : IconButton(
+                                tooltip: dest.label,
+                                onPressed: () => _selectPage(index),
+                                icon: Icon(dest.icon, size: 22),
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size(44, 48),
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  foregroundColor: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                      );
+                    }),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _refreshActiveTab() {
+    switch (_currentPageIndex) {
+      case 0:
+        _berandaKey.currentState?.refreshData();
+        break;
+      case 1:
+        _pppoeKey.currentState?.refreshData();
+        break;
+      case 2:
+        _hotspotKey.currentState?.refreshData();
+        break;
+      case 3:
+        _dhcpKey.currentState?.refreshData();
+        break;
+      default:
+        _loadProfiles();
+        break;
+    }
+  }
+
+  Widget _buildFloatingTopPillBar(
+    ThemeData theme,
+    ColorScheme colorScheme,
+    RouterProfile active,
+  ) {
+    final canSearch = _currentPageIndex >= 1 && _currentPageIndex <= 3;
+    final showSearchInput = _isSearching && canSearch;
+    final searchHint = _currentPageIndex == 1
+        ? 'Cari pelanggan PPPoE...'
+        : _currentPageIndex == 2
+            ? 'Cari voucher / user hotspot...'
+            : 'Cari IP, MAC, hostname DHCP...';
+
+    return AppBar(
+      toolbarHeight: 70,
+      backgroundColor: colorScheme.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      automaticallyImplyLeading: false,
+      titleSpacing: 14,
+      title: Card(
+        elevation: 2,
+        shadowColor: colorScheme.shadow.withValues(alpha: 0.25),
+        color: colorScheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.65),
+          ),
+        ),
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          height: 52,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: showSearchInput
+                ? Row(
+                    key: const ValueKey<String>('pill_search_active'),
+                    children: [
+                      const SizedBox(width: 4),
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                        tooltip: 'Tutup Pencarian',
+                        onPressed: () {
+                          setState(() {
+                            _isSearching = false;
+                            _appBarSearchQuery = '';
+                            _appBarSearchController.clear();
+                          });
+                        },
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: _appBarSearchController,
+                          autofocus: true,
+                          style: theme.textTheme.bodyMedium,
+                          decoration: InputDecoration(
+                            hintText: searchHint,
+                            hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            contentPadding: EdgeInsets.zero,
+                            isDense: true,
+                          ),
+                          onChanged: (val) {
+                            setState(() {
+                              _appBarSearchQuery = val;
+                            });
+                          },
+                        ),
+                      ),
+                      if (_appBarSearchQuery.isNotEmpty)
+                        IconButton(
+                          icon: const Icon(Icons.clear_rounded, size: 18),
+                          tooltip: 'Hapus',
+                          onPressed: () {
+                            setState(() {
+                              _appBarSearchQuery = '';
+                              _appBarSearchController.clear();
+                            });
+                          },
+                        ),
+                      IconButton.filledTonal(
+                        tooltip: 'Urutkan Data',
+                        icon: const Icon(Icons.sort_rounded, size: 20),
+                        style: IconButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: () {
+                          switch (_currentPageIndex) {
+                            case 1:
+                              _pppoeKey.currentState?.showSortOptions();
+                              break;
+                            case 2:
+                              _hotspotKey.currentState?.showSortOptions();
+                              break;
+                            case 3:
+                              _dhcpKey.currentState?.showSortOptions();
+                              break;
+                          }
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  )
+                : Row(
+                    key: const ValueKey<String>('pill_normal'),
+                    children: [
+                      const SizedBox(width: 8),
+                      CircleAvatar(
+                        radius: 17,
+                        backgroundColor: colorScheme.primaryContainer,
+                        foregroundColor: colorScheme.onPrimaryContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Image.asset(
+                            'assets/icons/fnet_logo_badge.png',
+                            fit: BoxFit.contain,
+                            errorBuilder: (ctx, err, stack) => Icon(
+                              Icons.satellite_alt_rounded,
+                              size: 16,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: canSearch
+                            ? InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: () {
+                                  setState(() {
+                                    _isSearching = true;
+                                  });
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                    horizontal: 4,
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _titles[_currentPageIndex],
+                                        style: theme.textTheme.titleSmall
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                          color: colorScheme.onSurface,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      Text(
+                                        'Cari di ${_titles[_currentPageIndex]} • ${active.name}',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 220),
+                                child: Column(
+                                  key: ValueKey<String>(
+                                    '${_currentPageIndex}_${active.id}',
+                                  ),
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _titles[_currentPageIndex],
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color: colorScheme.onSurface,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      _currentPageIndex == 4
+                                          ? 'Preferensi & Sistem'
+                                          : '${active.name} • ${active.host}',
+                                      style:
+                                          theme.textTheme.labelSmall?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                      ),
+                      if (_currentPageIndex != 4)
+                        IconButton(
+                          tooltip: 'Segarkan Data',
+                          icon: const Icon(Icons.refresh_rounded, size: 20),
+                          onPressed: _refreshActiveTab,
+                        ),
+                      if (_currentPageIndex == 0)
+                        PopupMenuButton<String>(
+                          icon: const Icon(Icons.more_vert_rounded, size: 20),
+                          tooltip: 'Opsi Dashboard',
+                          onSelected: (val) {
+                            if (val == 'style') {
+                              _berandaKey.currentState?.openWidgetStyleSheet();
+                            } else if (val == 'edit') {
+                              _berandaKey.currentState?.openCustomizeSheet();
+                            } else if (val == 'show_all') {
+                              _berandaKey.currentState?.showAllWidgets();
+                            } else if (val == 'reset') {
+                              _berandaKey.currentState
+                                  ?.resetAllDashboardSettings();
+                            }
+                          },
+                          itemBuilder: (ctx) => const [
+                            PopupMenuItem(
+                              value: 'style',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.style_outlined, size: 20),
+                                  SizedBox(width: 10),
+                                  Flexible(
+                                    child: Text(
+                                      'Style Widget',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.dashboard_customize_outlined,
+                                    size: 20,
+                                  ),
+                                  SizedBox(width: 10),
+                                  Flexible(
+                                    child: Text(
+                                      'Edit Tata Letak & Widget',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'show_all',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.visibility_outlined, size: 20),
+                                  SizedBox(width: 10),
+                                  Flexible(
+                                    child: Text(
+                                      'Tampilkan Semua Widget',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            PopupMenuDivider(),
+                            PopupMenuItem(
+                              value: 'reset',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.restart_alt_rounded, size: 20),
+                                  SizedBox(width: 10),
+                                  Flexible(
+                                    child: Text(
+                                      'Reset Tata Letak Default',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      if (canSearch)
+                        IconButton.filledTonal(
+                          tooltip: 'Cari',
+                          icon: const Icon(Icons.search_rounded, size: 20),
+                          style: IconButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _isSearching = true;
+                            });
+                          },
+                        ),
+                      const SizedBox(width: 6),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final active = _activeProfile;
@@ -209,214 +646,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Single
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
+      extendBody: true,
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(kToolbarHeight),
+        preferredSize: const Size.fromHeight(70),
         child: SlideTransition(
           position: _appBarSlide,
           child: FadeTransition(
             opacity: _menuFade,
-            child: _isSearching && (_currentPageIndex >= 1 && _currentPageIndex <= 3)
-                ? AppBar(
-              titleSpacing: 0,
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back),
-                tooltip: 'Tutup Pencarian',
-                onPressed: () {
-                  setState(() {
-                    _isSearching = false;
-                    _appBarSearchQuery = '';
-                    _appBarSearchController.clear();
-                  });
-                },
-              ),
-              title: Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: SizedBox(
-                  height: 44,
-                  child: TextField(
-                    controller: _appBarSearchController,
-                    autofocus: true,
-                    style: theme.textTheme.bodyMedium,
-                    decoration: InputDecoration(
-                      hintText: _currentPageIndex == 1
-                          ? 'Cari pelanggan PPPoE...'
-                          : _currentPageIndex == 2
-                              ? 'Cari voucher / user hotspot...'
-                              : 'Cari IP, MAC, hostname DHCP...',
-                      hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      suffixIcon: _appBarSearchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, size: 18),
-                              tooltip: 'Hapus',
-                              onPressed: () {
-                                setState(() {
-                                  _appBarSearchQuery = '';
-                                  _appBarSearchController.clear();
-                                });
-                              },
-                            )
-                          : null,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                      filled: true,
-                      fillColor: colorScheme.surfaceContainerHigh,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
-                      ),
-                    ),
-                    onChanged: (val) {
-                      setState(() {
-                        _appBarSearchQuery = val;
-                      });
-                    },
-                  ),
-                ),
-              ),
-              actions: [
-                IconButton(
-                  tooltip: 'Urutkan Data',
-                  icon: const Icon(Icons.sort_rounded),
-                  onPressed: () {
-                    switch (_currentPageIndex) {
-                      case 1:
-                        _pppoeKey.currentState?.showSortOptions();
-                        break;
-                      case 2:
-                        _hotspotKey.currentState?.showSortOptions();
-                        break;
-                      case 3:
-                        _dhcpKey.currentState?.showSortOptions();
-                        break;
-                    }
-                  },
-                ),
-                const SizedBox(width: 4),
-              ],
-            )
-          : AppBar(
-              title: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: colorScheme.primary.withValues(alpha: 0.45),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.satellite_alt_rounded,
-                      size: 17,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    _currentPageIndex == 0 ? 'MikroTik Manager' : _titles[_currentPageIndex],
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-                  ),
-                ],
-              ),
-              actions: [
-                IconButton(
-                  tooltip: 'Segarkan Data',
-                  icon: const Icon(Icons.refresh),
-                  onPressed: () {
-                    switch (_currentPageIndex) {
-                      case 0:
-                        _berandaKey.currentState?.refreshData();
-                        break;
-                      case 1:
-                        _pppoeKey.currentState?.refreshData();
-                        break;
-                      case 2:
-                        _hotspotKey.currentState?.refreshData();
-                        break;
-                      case 3:
-                        _dhcpKey.currentState?.refreshData();
-                        break;
-                      default:
-                        _loadProfiles();
-                        break;
-                    }
-                  },
-                ),
-                if (_currentPageIndex == 0)
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert),
-                    tooltip: 'Opsi Dashboard',
-                    onSelected: (val) {
-                      if (val == 'edit') {
-                        _berandaKey.currentState?.openCustomizeSheet();
-                      } else if (val == 'show_all') {
-                        _berandaKey.currentState?.showAllWidgets();
-                      } else if (val == 'reset') {
-                        _berandaKey.currentState?.resetAllDashboardSettings();
-                      }
-                    },
-                    itemBuilder: (ctx) => [
-                      const PopupMenuItem(
-                        value: 'edit',
-                        child: Row(
-                          children: [
-                            Icon(Icons.dashboard_customize_outlined, size: 20),
-                            SizedBox(width: 10),
-                            Text('Edit Tata Letak & Widget'),
-                          ],
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'show_all',
-                        child: Row(
-                          children: [
-                            Icon(Icons.visibility_outlined, size: 20),
-                            SizedBox(width: 10),
-                            Text('Tampilkan Semua Widget'),
-                          ],
-                        ),
-                      ),
-                      const PopupMenuDivider(),
-                      const PopupMenuItem(
-                        value: 'reset',
-                        child: Row(
-                          children: [
-                            Icon(Icons.restart_alt_rounded, size: 20),
-                            SizedBox(width: 10),
-                            Text('Reset Tata Letak Default'),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                if (_currentPageIndex >= 1 && _currentPageIndex <= 3) ...[
-                  IconButton(
-                    tooltip: 'Cari',
-                    icon: const Icon(Icons.search),
-                    onPressed: () {
-                      setState(() {
-                        _isSearching = true;
-                      });
-                    },
-                  ),
-                ],
-                const SizedBox(width: 8),
-              ],
-            ),
+            child: _buildFloatingTopPillBar(theme, colorScheme, active),
           ),
         ),
       ),
@@ -424,51 +661,47 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Single
         position: _bodySlide,
         child: FadeTransition(
           opacity: _menuFade,
-          child: _buildActivePage(_currentPageIndex, active),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            reverseDuration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) {
+              final isIncoming = child.key == ValueKey<int>(_currentPageIndex);
+              final isForward = _currentPageIndex >= _previousPageIndex;
+              final beginOffset = isIncoming
+                  ? Offset(isForward ? 0.08 : -0.08, 0.0)
+                  : Offset(isForward ? -0.05 : 0.05, 0.0);
+
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: beginOffset,
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: ScaleTransition(
+                    scale: Tween<double>(
+                      begin: isIncoming ? 0.985 : 1.0,
+                      end: 1.0,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+              );
+            },
+            child: KeyedSubtree(
+              key: ValueKey<int>(_currentPageIndex),
+              child: _buildActivePage(_currentPageIndex, active),
+            ),
+          ),
         ),
       ),
       bottomNavigationBar: SlideTransition(
         position: _navBarSlide,
         child: FadeTransition(
           opacity: _menuFade,
-          child: NavigationBar(
-            selectedIndex: _currentPageIndex,
-            onDestinationSelected: (int index) {
-              setState(() {
-                _currentPageIndex = index;
-                _isSearching = false;
-                _appBarSearchQuery = '';
-                _appBarSearchController.clear();
-              });
-            },
-            destinations: const <NavigationDestination>[
-              NavigationDestination(
-                icon: Icon(Icons.speed_outlined),
-                selectedIcon: Icon(Icons.speed),
-                label: 'Dashboard',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.group_outlined),
-                selectedIcon: Icon(Icons.group),
-                label: 'PPPoE',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.wifi_outlined),
-                selectedIcon: Icon(Icons.wifi),
-                label: 'Hotspot',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.lan_outlined),
-                selectedIcon: Icon(Icons.lan),
-                label: 'DHCP',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings),
-                label: 'Pengaturan',
-              ),
-            ],
-          ),
+          child: _buildFloatingBottomNavBar(theme, colorScheme),
         ),
       ),
     );
@@ -513,11 +746,25 @@ class SettingsContentPageState extends State<SettingsContentPage> {
   bool _autoReconnect = true;
   bool _alertCpu = true;
   int _pollingInterval = 2;
+  AppUser? _currentUser;
+  List<AppUser> _users = [];
 
   @override
   void initState() {
     super.initState();
     _loadPollingInterval();
+    _loadUsers();
+  }
+
+  Future<void> _loadUsers() async {
+    final current = await StorageService.getCurrentUser();
+    final list = await StorageService.getUsers();
+    if (mounted) {
+      setState(() {
+        _currentUser = current;
+        _users = list;
+      });
+    }
   }
 
   Future<void> _loadPollingInterval() async {
@@ -739,6 +986,329 @@ class SettingsContentPageState extends State<SettingsContentPage> {
             child: const Text('Keluar'),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showUserFormDialog({AppUser? userToEdit, BuildContext? parentSheetContext}) {
+    final isEditing = userToEdit != null;
+    final isSuperadmin = userToEdit?.username.toLowerCase() == 'superadmin';
+    final userCtrl = TextEditingController(text: userToEdit?.username ?? '');
+    final passCtrl = TextEditingController(text: userToEdit?.password ?? '');
+    String selectedRole = userToEdit?.role ?? 'biasa';
+    bool obscurePass = true;
+    String? errorMessage;
+
+    showDialog(
+      context: parentSheetContext ?? context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final theme = Theme.of(ctx);
+          final colorScheme = theme.colorScheme;
+
+          return AlertDialog(
+            icon: Icon(
+              isEditing ? Icons.manage_accounts_outlined : Icons.person_add_outlined,
+              color: colorScheme.primary,
+            ),
+            title: Text(
+              isEditing ? 'Edit Pengguna' : 'Tambah Pengguna Baru',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+            content: SizedBox(
+              width: 360,
+              child: SingleChildScrollView(
+                child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: userCtrl,
+                    readOnly: isSuperadmin,
+                    decoration: InputDecoration(
+                      labelText: 'Username',
+                      hintText: 'misal: operator1',
+                      prefixIcon: const Icon(Icons.person_outline),
+                      helperText: isSuperadmin ? 'Username superadmin dilindungi sistem' : null,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                      filled: true,
+                      fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: passCtrl,
+                    obscureText: obscurePass,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        icon: Icon(obscurePass ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        onPressed: () => setDialogState(() => obscurePass = !obscurePass),
+                      ),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                      filled: true,
+                      fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Role Hak Akses',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment<String>(
+                        value: 'superuser',
+                        label: Text('Superuser'),
+                        icon: Icon(Icons.admin_panel_settings_outlined),
+                      ),
+                      ButtonSegment<String>(
+                        value: 'biasa',
+                        label: Text('Biasa'),
+                        icon: Icon(Icons.person_outline),
+                      ),
+                    ],
+                    selected: {selectedRole},
+                    onSelectionChanged: isSuperadmin
+                        ? null
+                        : (Set<String> newSelection) {
+                            setDialogState(() {
+                              selectedRole = newSelection.first;
+                            });
+                          },
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 34,
+                    child: Text(
+                      selectedRole == 'superuser'
+                          ? 'Superuser: Hak akses penuh kelola router dan pengguna.'
+                          : 'Biasa: Hak akses standar untuk monitoring router.',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                  if (errorMessage != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      errorMessage!,
+                      style: TextStyle(color: colorScheme.error, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ],
+              ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  final u = userCtrl.text.trim();
+                  final p = passCtrl.text;
+                  if (u.isEmpty || p.isEmpty) {
+                    setDialogState(() => errorMessage = 'Username dan password wajib diisi.');
+                    return;
+                  }
+                  if (!isEditing) {
+                    final exists = _users.any((existing) => existing.username.toLowerCase() == u.toLowerCase());
+                    if (exists) {
+                      setDialogState(() => errorMessage = 'Username "$u" sudah terdaftar.');
+                      return;
+                    }
+                  }
+
+                  final newUser = AppUser(
+                    id: userToEdit?.id ?? 'user-${DateTime.now().millisecondsSinceEpoch}',
+                    username: u,
+                    password: p,
+                    role: isSuperadmin ? 'superuser' : selectedRole,
+                    createdAt: userToEdit?.createdAt ?? DateTime.now(),
+                  );
+
+                  await StorageService.saveUser(newUser);
+                  await _loadUsers();
+                  if (ctx.mounted) Navigator.pop(dialogCtx);
+                  _showNotification(
+                    isEditing
+                        ? 'Pengguna "$u" berhasil diperbarui.'
+                        : 'Pengguna "$u" (Role: ${newUser.roleDisplay}) berhasil ditambahkan.',
+                  );
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showUserManagementModal() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.85,
+      ),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final theme = Theme.of(ctx);
+          final colorScheme = theme.colorScheme;
+          final isCurrentUserSuperuser = _currentUser?.isSuperuser ?? true;
+
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 4,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.manage_accounts_outlined),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Kelola Pengguna (${_users.length})',
+                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.pop(sheetCtx),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (isCurrentUserSuperuser) ...[
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        _showUserFormDialog(parentSheetContext: sheetCtx);
+                      },
+                      icon: const Icon(Icons.person_add_rounded, size: 18),
+                      label: const Text('Tambah Pengguna Baru', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  for (int i = 0; i < _users.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    Builder(
+                      builder: (itemCtx) {
+                        final u = _users[i];
+                        final isCurrent = u.id == _currentUser?.id ||
+                            u.username.toLowerCase() == _currentUser?.username.toLowerCase();
+                        final isSuperadmin = u.username.toLowerCase() == 'superadmin';
+
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                          leading: CircleAvatar(
+                            backgroundColor: u.isSuperuser
+                                ? colorScheme.primaryContainer
+                                : colorScheme.secondaryContainer,
+                            foregroundColor: u.isSuperuser
+                                ? colorScheme.onPrimaryContainer
+                                : colorScheme.onSecondaryContainer,
+                            child: Icon(u.isSuperuser ? Icons.admin_panel_settings : Icons.person),
+                          ),
+                          title: Row(
+                            children: [
+                              Text(
+                                u.username,
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              if (isCurrent) ...[
+                                const SizedBox(width: 6),
+                                Badge(
+                                  label: const Text('Anda'),
+                                  backgroundColor: colorScheme.primary,
+                                  textColor: colorScheme.onPrimary,
+                                ),
+                              ],
+                            ],
+                          ),
+                          subtitle: Text(
+                            'Role: ${u.roleDisplay}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: u.isSuperuser ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                              fontWeight: u.isSuperuser ? FontWeight.w600 : FontWeight.normal,
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.edit_outlined, size: 20),
+                                tooltip: 'Edit Pengguna',
+                                onPressed: () {
+                                  _showUserFormDialog(userToEdit: u, parentSheetContext: sheetCtx);
+                                },
+                              ),
+                              if (!isSuperadmin && isCurrentUserSuperuser)
+                                IconButton(
+                                  icon: Icon(Icons.delete_outline, size: 20, color: colorScheme.error),
+                                  tooltip: 'Hapus Pengguna',
+                                  onPressed: () {
+                                    showDialog(
+                                      context: sheetCtx,
+                                      builder: (deleteCtx) => AlertDialog(
+                                        icon: Icon(Icons.delete_outline, color: colorScheme.error),
+                                        title: const Text('Hapus Pengguna?'),
+                                        content: Text('Apakah Anda yakin ingin menghapus akun "${u.username}"?'),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(deleteCtx),
+                                            child: const Text('Batal'),
+                                          ),
+                                          FilledButton(
+                                            style: FilledButton.styleFrom(backgroundColor: colorScheme.error),
+                                            onPressed: () async {
+                                              Navigator.pop(deleteCtx);
+                                              await StorageService.deleteUser(u.id);
+                                              await _loadUsers();
+                                              setSheetState(() {});
+                                              _showNotification('Pengguna "${u.username}" telah dihapus.');
+                                            },
+                                            child: const Text('Hapus'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -1136,7 +1706,12 @@ class SettingsContentPageState extends State<SettingsContentPage> {
         : [active ?? StorageService.defaultProfile];
 
     return ListView(
-      padding: const EdgeInsets.only(left: 16.0, right: 16.0, top: 12.0, bottom: 88.0),
+      padding: EdgeInsets.only(
+        left: 16.0,
+        right: 16.0,
+        top: 12.0,
+        bottom: 24.0 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         // Card Router MikroTik (Group nempel seperti Tampilan & Notifikasi)
         Row(
@@ -1215,6 +1790,68 @@ class SettingsContentPageState extends State<SettingsContentPage> {
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                 onTap: _showPollingIntervalDialog,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Section: Manajemen Pengguna
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _buildSectionHeader('Manajemen Pengguna (${_users.length})', colorScheme.primary),
+            if (_currentUser?.isSuperuser ?? true)
+              TextButton.icon(
+                onPressed: () => _showUserFormDialog(),
+                icon: const Icon(Icons.person_add_rounded, size: 18),
+                label: const Text('Tambah User', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+          ],
+        ),
+        Card(
+          elevation: 0,
+          color: colorScheme.surfaceContainer,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: Column(
+            children: [
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: (_currentUser?.isSuperuser ?? true)
+                      ? colorScheme.primaryContainer
+                      : colorScheme.secondaryContainer,
+                  foregroundColor: (_currentUser?.isSuperuser ?? true)
+                      ? colorScheme.onPrimaryContainer
+                      : colorScheme.onSecondaryContainer,
+                  child: Icon((_currentUser?.isSuperuser ?? true)
+                      ? Icons.admin_panel_settings
+                      : Icons.person),
+                ),
+                title: Text(
+                  _currentUser?.username ?? 'superadmin',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text('Sesi aktif: ${_currentUser?.roleDisplay ?? "Superuser"}'),
+                trailing: Badge(
+                  label: Text(_currentUser?.roleDisplay ?? 'Superuser'),
+                  backgroundColor: (_currentUser?.isSuperuser ?? true)
+                      ? colorScheme.primaryContainer
+                      : colorScheme.secondaryContainer,
+                  textColor: (_currentUser?.isSuperuser ?? true)
+                      ? colorScheme.onPrimaryContainer
+                      : colorScheme.onSecondaryContainer,
+                ),
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                leading: const Icon(Icons.manage_accounts_outlined),
+                title: const Text('Kelola Pengguna & Hak Akses'),
+                subtitle: Text(
+                  '${_users.length} akun terdaftar • Superuser & Biasa',
+                  style: TextStyle(color: colorScheme.onSurfaceVariant),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                onTap: _showUserManagementModal,
               ),
             ],
           ),

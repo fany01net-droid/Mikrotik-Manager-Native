@@ -272,9 +272,25 @@ Dokumen ini mencatat riwayat percakapan, keputusan arsitektur, dan evolusi penge
 
 ---
 
+### 18. Manajemen Pengguna Multi-User (Role Superuser & Biasa)
+- **Komponen**: [`lib/models/mikrotik_models.dart`](lib/models/mikrotik_models.dart), [`lib/services/storage_service.dart`](lib/services/storage_service.dart), [`lib/screens/login_screen.dart`](lib/screens/login_screen.dart), [`lib/screens/main_navigation_screen.dart`](lib/screens/main_navigation_screen.dart), [`lib/screens/settings_screen.dart`](lib/screens/settings_screen.dart), [`test/widget_test.dart`](test/widget_test.dart)
+- **Fitur Kunci**:
+  - **Model & Struktur Data `AppUser`**: Mendukung otentikasi multi-user dengan atribut `username`, `password`, dan `role` (`superuser` vs `biasa`).
+  - **Akun Default Terproteksi**: Akun default `superadmin` / `ihwan` selalu diinisialisasi otomatis dan dilindungi sistem (tidak dapat dihapus atau diturunkan rolenya) agar mematuhi aturan baku proyek.
+  - **Menu Kelola Pengguna di Pengaturan**:
+    - Kartu sesi aktif yang menampilkan avatar, nama akun pengguna yang sedang login, dan badge role (`Superuser` / `Biasa`).
+    - Modal Bottom Sheet Material 3 resmi untuk melihat daftar seluruh pengguna terdaftar.
+    - Dialog Tambah & Edit Pengguna dengan selector role `SegmentedButton` Material 3 yang elegan.
+    - Proteksi hak akses: Hanya pengguna dengan role `superuser` yang dapat menambah atau menghapus pengguna lain.
+    - Validasi keamanan: Menolak duplikasi username, mencegah penghapusan akun `superadmin`, serta mencegah penghapusan superuser terakhir.
+  - **Otentikasi Multi-User di Halaman Login**: Pengguna dari semua role (`superuser` dan `biasa`) dapat melakukan Sign In dengan notifikasi feedback M3 yang lugas.
+
+---
+
 ## 📜 Log Riwayat Git Commit
 
 ```text
+cd50722 ci: upgrade Android Gradle Plugin to 9.1.1 and skip build dependency validation on CI
 45e197d ci: resolve flutter analyze fatal-infos and ignore deprecated_member_use on CI runner
 aef8d28 docs: update HISTORY.md with commit 4c93de3
 4c93de3 feat: update official FNet branding, app icons, login screen, and glowing radar pulse splash screen

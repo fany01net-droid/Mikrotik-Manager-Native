@@ -1469,7 +1469,7 @@ class PppoeScreenState extends State<PppoeScreen> {
 
     return ListView(
       controller: _secretScrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom),
       children: [
         // M3 Status Filter Buttons on Top
         SingleChildScrollView(
@@ -1673,7 +1673,7 @@ class PppoeScreenState extends State<PppoeScreen> {
 
     return ListView.builder(
       controller: _activeScrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom),
       itemCount: visibleActive.length + (visibleActive.length < _activeSessions.length ? 1 : 0),
       itemBuilder: (ctx, idx) {
         if (idx == visibleActive.length) {
@@ -1750,7 +1750,7 @@ class PppoeScreenState extends State<PppoeScreen> {
     }
 
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom),
       children: [
         ...displayProfiles.map((p) {
           final clientCount = _secrets.where((s) => s.profile == p.name).length;

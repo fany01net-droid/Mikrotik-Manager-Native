@@ -33,6 +33,25 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final Map<String, ConnectionTestResult?> _testResults = {};
   final Map<String, bool> _testingMap = {};
+  AppUser? _currentUser;
+  List<AppUser> _users = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUsers();
+  }
+
+  Future<void> _loadUsers() async {
+    final current = await StorageService.getCurrentUser();
+    final list = await StorageService.getUsers();
+    if (mounted) {
+      setState(() {
+        _currentUser = current;
+        _users = list;
+      });
+    }
+  }
 
   Future<void> _testRouterConnection(RouterProfile profile) async {
     setState(() => _testingMap[profile.id] = true);
@@ -244,6 +263,333 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 },
                                 child: const Text('Hapus'),
                               ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showUserFormDialog({AppUser? userToEdit, BuildContext? parentSheetContext}) {
+    final isEditing = userToEdit != null;
+    final isSuperadmin = userToEdit?.username.toLowerCase() == 'superadmin';
+    final userCtrl = TextEditingController(text: userToEdit?.username ?? '');
+    final passCtrl = TextEditingController(text: userToEdit?.password ?? '');
+    String selectedRole = userToEdit?.role ?? 'biasa';
+    bool obscurePass = true;
+    String? errorMessage;
+
+    showDialog(
+      context: parentSheetContext ?? context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final theme = Theme.of(ctx);
+          final colorScheme = theme.colorScheme;
+
+          return AlertDialog(
+            icon: Icon(
+              isEditing ? Icons.manage_accounts_outlined : Icons.person_add_outlined,
+              color: colorScheme.primary,
+            ),
+            title: Text(
+              isEditing ? 'Edit Pengguna' : 'Tambah Pengguna Baru',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+            content: SizedBox(
+              width: 360,
+              child: SingleChildScrollView(
+                child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: userCtrl,
+                    readOnly: isSuperadmin,
+                    decoration: InputDecoration(
+                      labelText: 'Username',
+                      hintText: 'misal: operator1',
+                      prefixIcon: const Icon(Icons.person_outline),
+                      helperText: isSuperadmin ? 'Username superadmin dilindungi sistem' : null,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: passCtrl,
+                    obscureText: obscurePass,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        icon: Icon(obscurePass ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        onPressed: () => setDialogState(() => obscurePass = !obscurePass),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Pilih Role Pengguna',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment<String>(
+                        value: 'superuser',
+                        label: Text('Superuser'),
+                        icon: Icon(Icons.admin_panel_settings_outlined),
+                      ),
+                      ButtonSegment<String>(
+                        value: 'biasa',
+                        label: Text('Biasa'),
+                        icon: Icon(Icons.person_outline),
+                      ),
+                    ],
+                    selected: {selectedRole},
+                    onSelectionChanged: isSuperadmin
+                        ? null
+                        : (Set<String> newSelection) {
+                            setDialogState(() {
+                              selectedRole = newSelection.first;
+                            });
+                          },
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 34,
+                    child: Text(
+                      selectedRole == 'superuser'
+                          ? 'Superuser: Hak akses penuh kelola router dan pengguna.'
+                          : 'Biasa: Hak akses standar untuk monitoring router.',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                  if (errorMessage != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      errorMessage!,
+                      style: TextStyle(color: colorScheme.error, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ],
+              ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  final u = userCtrl.text.trim();
+                  final p = passCtrl.text;
+                  if (u.isEmpty || p.isEmpty) {
+                    setDialogState(() => errorMessage = 'Username dan password wajib diisi.');
+                    return;
+                  }
+                  if (!isEditing) {
+                    final exists = _users.any((existing) => existing.username.toLowerCase() == u.toLowerCase());
+                    if (exists) {
+                      setDialogState(() => errorMessage = 'Username "$u" sudah digunakan.');
+                      return;
+                    }
+                  }
+
+                  final newUser = AppUser(
+                    id: userToEdit?.id ?? 'user-${DateTime.now().millisecondsSinceEpoch}',
+                    username: u,
+                    password: p,
+                    role: isSuperadmin ? 'superuser' : selectedRole,
+                    createdAt: userToEdit?.createdAt ?? DateTime.now(),
+                  );
+
+                  await StorageService.saveUser(newUser);
+                  await _loadUsers();
+                  if (ctx.mounted) Navigator.pop(dialogCtx);
+                  if (mounted) {
+                    ToastBanner.show(
+                      context,
+                      message: isEditing
+                          ? 'Pengguna "$u" berhasil diperbarui.'
+                          : 'Pengguna "$u" (Role: ${newUser.roleDisplay}) berhasil ditambahkan.',
+                      type: ToastType.success,
+                    );
+                  }
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showUserManagementModal() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.85,
+      ),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final theme = Theme.of(ctx);
+          final colorScheme = theme.colorScheme;
+          final isCurrentUserSuperuser = _currentUser?.isSuperuser ?? true;
+
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 4,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.manage_accounts_outlined),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Kelola Pengguna (${_users.length})',
+                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.pop(sheetCtx),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (isCurrentUserSuperuser) ...[
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        _showUserFormDialog(parentSheetContext: sheetCtx);
+                      },
+                      icon: const Icon(Icons.person_add_rounded, size: 18),
+                      label: const Text('Tambah Pengguna Baru', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  for (int i = 0; i < _users.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    Builder(
+                      builder: (itemCtx) {
+                        final u = _users[i];
+                        final isCurrent = u.id == _currentUser?.id ||
+                            u.username.toLowerCase() == _currentUser?.username.toLowerCase();
+                        final isSuperadmin = u.username.toLowerCase() == 'superadmin';
+
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                          leading: CircleAvatar(
+                            backgroundColor: u.isSuperuser
+                                ? colorScheme.primaryContainer
+                                : colorScheme.secondaryContainer,
+                            foregroundColor: u.isSuperuser
+                                ? colorScheme.onPrimaryContainer
+                                : colorScheme.onSecondaryContainer,
+                            child: Icon(u.isSuperuser ? Icons.admin_panel_settings : Icons.person),
+                          ),
+                          title: Row(
+                            children: [
+                              Text(
+                                u.username,
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              if (isCurrent) ...[
+                                const SizedBox(width: 6),
+                                Badge(
+                                  label: const Text('Anda'),
+                                  backgroundColor: colorScheme.primary,
+                                  textColor: colorScheme.onPrimary,
+                                ),
+                              ],
+                            ],
+                          ),
+                          subtitle: Text(
+                            'Role: ${u.roleDisplay}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: u.isSuperuser ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                              fontWeight: u.isSuperuser ? FontWeight.w600 : FontWeight.normal,
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.edit_outlined, size: 20),
+                                tooltip: 'Edit Pengguna',
+                                onPressed: () {
+                                  _showUserFormDialog(userToEdit: u, parentSheetContext: sheetCtx);
+                                },
+                              ),
+                              if (!isSuperadmin && isCurrentUserSuperuser)
+                                IconButton(
+                                  icon: Icon(Icons.delete_outline, size: 20, color: colorScheme.error),
+                                  tooltip: 'Hapus Pengguna',
+                                  onPressed: () {
+                                    showDialog(
+                                      context: sheetCtx,
+                                      builder: (deleteCtx) => AlertDialog(
+                                        icon: Icon(Icons.delete_outline, color: colorScheme.error),
+                                        title: const Text('Hapus Pengguna?'),
+                                        content: Text('Apakah Anda yakin ingin menghapus akun "${u.username}"?'),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(deleteCtx),
+                                            child: const Text('Batal'),
+                                          ),
+                                          FilledButton(
+                                            style: FilledButton.styleFrom(backgroundColor: colorScheme.error),
+                                            onPressed: () async {
+                                              Navigator.pop(deleteCtx);
+                                              await StorageService.deleteUser(u.id);
+                                              await _loadUsers();
+                                              setSheetState(() {});
+                                              if (mounted) {
+                                                ToastBanner.show(
+                                                  context,
+                                                  message: 'Pengguna "${u.username}" telah dihapus.',
+                                                  type: ToastType.success,
+                                                );
+                                              }
+                                            },
+                                            child: const Text('Hapus'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
                             ],
                           ),
                         );
@@ -491,9 +837,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Divider(height: 1, color: colorScheme.outlineVariant),
 
               ListTile(
-                leading: const Icon(Icons.admin_panel_settings_outlined),
-                title: const Text('Ganti Kredensial Petugas', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                subtitle: Text('Ubah username dan password login', style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant)),
+                leading: CircleAvatar(
+                  radius: 14,
+                  backgroundColor: (_currentUser?.isSuperuser ?? true)
+                      ? colorScheme.primaryContainer
+                      : colorScheme.secondaryContainer,
+                  foregroundColor: (_currentUser?.isSuperuser ?? true)
+                      ? colorScheme.onPrimaryContainer
+                      : colorScheme.onSecondaryContainer,
+                  child: Icon(
+                    (_currentUser?.isSuperuser ?? true) ? Icons.admin_panel_settings : Icons.person,
+                    size: 16,
+                  ),
+                ),
+                title: const Text('Kelola Pengguna & Hak Akses', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                  '${_users.length} user terdaftar • Role Superuser & Biasa',
+                  style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Badge(
+                      label: Text(_currentUser?.roleDisplay ?? 'Superuser'),
+                      backgroundColor: (_currentUser?.isSuperuser ?? true)
+                          ? colorScheme.primaryContainer
+                          : colorScheme.secondaryContainer,
+                      textColor: (_currentUser?.isSuperuser ?? true)
+                          ? colorScheme.onPrimaryContainer
+                          : colorScheme.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right, size: 20),
+                  ],
+                ),
+                onTap: _showUserManagementModal,
+              ),
+              Divider(height: 1, color: colorScheme.outlineVariant),
+
+              ListTile(
+                leading: const Icon(Icons.password_outlined),
+                title: const Text('Ganti Kredensial Cepat', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                subtitle: Text('Ubah username dan password master', style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant)),
                 trailing: const Icon(Icons.chevron_right, size: 20),
                 onTap: _showChangeMasterAuthModal,
               ),

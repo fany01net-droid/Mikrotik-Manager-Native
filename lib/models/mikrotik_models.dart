@@ -533,19 +533,78 @@ class ConnectionTestResult {
   });
 }
 
+class AppUser {
+  final String id;
+  final String username;
+  final String password;
+  final String role; // 'superuser' | 'biasa'
+  final DateTime? createdAt;
+
+  const AppUser({
+    required this.id,
+    required this.username,
+    required this.password,
+    this.role = 'biasa',
+    this.createdAt,
+  });
+
+  bool get isSuperuser => role == 'superuser';
+
+  String get roleDisplay => role == 'superuser' ? 'Superuser' : 'Biasa';
+
+  factory AppUser.fromJson(Map<String, dynamic> json) {
+    return AppUser(
+      id: json['id']?.toString() ?? 'user-${DateTime.now().millisecondsSinceEpoch}',
+      username: json['username']?.toString() ?? 'superadmin',
+      password: json['password']?.toString() ?? 'ihwan',
+      role: json['role']?.toString() ?? 'biasa',
+      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'username': username,
+      'password': password,
+      'role': role,
+      'created_at': createdAt?.toIso8601String(),
+    };
+  }
+
+  AppUser copyWith({
+    String? id,
+    String? username,
+    String? password,
+    String? role,
+    DateTime? createdAt,
+  }) {
+    return AppUser(
+      id: id ?? this.id,
+      username: username ?? this.username,
+      password: password ?? this.password,
+      role: role ?? this.role,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+}
+
 class MasterAuth {
   final String username;
   final String password;
+  final String role;
 
   const MasterAuth({
     required this.username,
     required this.password,
+    this.role = 'superuser',
   });
 
   factory MasterAuth.fromJson(Map<String, dynamic> json) {
     return MasterAuth(
       username: json['username']?.toString() ?? 'superadmin',
       password: json['password']?.toString() ?? 'ihwan',
+      role: json['role']?.toString() ?? 'superuser',
     );
   }
 
@@ -553,6 +612,7 @@ class MasterAuth {
     return {
       'username': username,
       'password': password,
+      'role': role,
     };
   }
 }
